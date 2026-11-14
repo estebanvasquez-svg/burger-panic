@@ -778,6 +778,79 @@ class SoundManager {
   }
 
   // =========================================================================
+  // ORGANIC CONCERT PIANO SYNTHESIZER (STAGES 1, 5, 7)
+  // Warm, expressive acoustic piano timbre with zero harsh 8-bit sharpness,
+  // no sub-bass rumble, and natural hammer dynamics
+  // =========================================================================
+
+  playPianoNote(freq, time, dur, velocity = 0.8) {
+    if (!this.bgmMasterGain || !this.ctx || !freq) return;
+    try {
+      const fund = this.ctx.createOscillator();
+      const overtone1 = this.ctx.createOscillator();
+      const overtone2 = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+
+      // Body tone: warm triangle wave
+      fund.type = 'triangle';
+      fund.frequency.setValueAtTime(freq, time);
+
+      // Acoustic string harmonics with subtle natural detuning
+      overtone1.type = 'sine';
+      overtone1.frequency.setValueAtTime(freq * 2.0015, time); // Octave overtone
+
+      overtone2.type = 'sine';
+      overtone2.frequency.setValueAtTime(freq * 3.0025, time); // 12th harmonic chime
+
+      // Soft soundboard lowpass filter (removes any digital harshness)
+      filter.type = 'lowpass';
+      const maxFilterFreq = Math.min(3500, freq * 4.0);
+      const minFilterFreq = Math.max(650, freq * 1.5);
+      filter.frequency.setValueAtTime(maxFilterFreq, time);
+      filter.frequency.exponentialRampToValueAtTime(minFilterFreq, time + dur * 0.7);
+      filter.Q.setValueAtTime(0.7, time);
+
+      // Acoustic hammer velocity envelope
+      const peakGain = 0.18 * velocity;
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(peakGain, time + 0.005); // Fast hammer attack
+      gain.gain.exponentialRampToValueAtTime(peakGain * 0.58, time + 0.05); // Soundboard drop
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + dur); // Gentle decay
+
+      // Harmonic balances
+      const overGain1 = this.ctx.createGain();
+      overGain1.gain.setValueAtTime(0.32, time);
+      overtone1.connect(overGain1);
+      overGain1.connect(filter);
+
+      const overGain2 = this.ctx.createGain();
+      overGain2.gain.setValueAtTime(0.14, time);
+      overtone2.connect(overGain2);
+      overGain2.connect(filter);
+
+      fund.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.bgmMasterGain);
+
+      fund.start(time);
+      overtone1.start(time);
+      overtone2.start(time);
+
+      fund.stop(time + dur + 0.06);
+      overtone1.stop(time + dur + 0.06);
+      overtone2.stop(time + dur + 0.06);
+    } catch (e) {}
+  }
+
+  playPianoChord(chordFreqs, time, dur, velocity = 0.65) {
+    if (!chordFreqs || !chordFreqs.length) return;
+    chordFreqs.forEach((f, idx) => {
+      this.playPianoNote(f, time + idx * 0.003, dur, velocity * (1 - idx * 0.04));
+    });
+  }
+
+  // =========================================================================
   // GENERAL 16-BIT MULTI-GENRE INSTRUMENT SUITE (STAGES 1, 2, 4-16)
   // Full-body, high-impact arcade instruments
   // =========================================================================
@@ -1154,49 +1227,95 @@ class SoundManager {
     }
   }
 
-  // STAGE 1: LA COCINA CLÁSICA (Bouncy Arcade Chiptune - Continuous 4-Layer Sound)
+  // STAGE 1: LA COCINA CLÁSICA (Concert Piano Ballad with Emotional Chorus - Tempo 100)
   scheduleStage1Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    const bar = Math.floor(s / 16);
+    const s = step % 256;              // 16 bars @ 16 steps = 256 steps
+    const bar = Math.floor(s / 16);    // 0..15 (0..7: Verso, 8..15: Estribillo)
+    const bStep = s % 16;              // 0..15
 
-    // 1. Continuous Drums
-    if (bStep === 0 || bStep === 8 || bStep === 14) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 12) this.play16BitSnare(time);
-    this.play16BitHiHat(time, bStep % 2 === 1);
-    if (s === 0) this.play16BitCrash(time);
+    // Harmonic Piano Chords (Gentle mid-register, no sub-bass rumble)
+    // Verso: C -> Am -> F -> G -> C -> Em -> Dm -> G
+    // Estribillo: F -> G -> Em -> Am -> Dm -> G -> C -> C
+    const leftHandProgression = [
+      // Bars 0-7: VERSO
+      [130.81, 196.00, 261.63, 329.63], // C:  C3, G3, C4, E4
+      [220.00, 261.63, 329.63, 440.00], // Am: A3, C4, E4, A4
+      [174.61, 261.63, 349.23, 440.00], // F:  F3, C4, F4, A4
+      [196.00, 246.94, 293.66, 392.00], // G:  G3, B3, D4, G4
+      [130.81, 196.00, 261.63, 329.63], // C:  C3, G3, C4, E4
+      [164.81, 246.94, 329.63, 392.00], // Em: E3, B3, E4, G4
+      [146.83, 220.00, 293.66, 349.23], // Dm: D3, A3, D4, F4
+      [196.00, 246.94, 293.66, 392.00], // G:  G3, B3, D4, G4
 
-    // 2. Continuous 16-bit Fast Arpeggio (Fills every step)
-    const chords = [
-      [261.63, 329.63, 392.0, 523.25], // C
-      [220.0, 261.63, 329.63, 440.0],  // Am
-      [174.61, 220.0, 261.63, 349.23], // F
-      [196.0, 246.94, 293.66, 392.0]   // G
+      // Bars 8-15: ESTRIBILLO (Chorus)
+      [174.61, 261.63, 349.23, 440.00], // F:  F3, C4, F4, A4
+      [196.00, 246.94, 293.66, 392.00], // G:  G3, B3, D4, G4
+      [164.81, 246.94, 329.63, 392.00], // Em: E3, B3, E4, G4
+      [220.00, 261.63, 329.63, 440.00], // Am: A3, C4, E4, A4
+      [146.83, 220.00, 293.66, 349.23], // Dm: D3, A3, D4, F4
+      [196.00, 246.94, 293.66, 392.00], // G:  G3, B3, D4, G4
+      [130.81, 196.00, 261.63, 329.63], // C:  C3, G3, C4, E4
+      [130.81, 196.00, 261.63, 523.25]  // C:  C3, G3, C4, C5 (Full warm resolution)
     ];
-    const currChord = chords[bar];
-    this.play16BitArp(currChord[bStep % 4], time, stepDur * 0.95);
 
-    // 3. Continuous Driving Walking Bass (Every 8th note)
-    const bassLines = [
-      [130.81, 164.81, 196.0, 164.81, 130.81, 164.81, 196.0, 220.0],
-      [110.0, 130.81, 164.81, 130.81, 110.0, 130.81, 164.81, 196.0],
-      [87.31, 110.0, 130.81, 110.0, 87.31, 110.0, 130.81, 146.83],
-      [98.0, 123.47, 146.83, 123.47, 98.0, 123.47, 146.83, 164.81]
-    ];
+    const currentChord = leftHandProgression[bar];
+
+    // Left hand: Flowing acoustic piano arpeggio on 8th notes
     if (bStep % 2 === 0) {
-      const bIdx = Math.floor(bStep / 2);
-      this.play16BitBass(bassLines[bar][bIdx], time, stepDur * 1.9);
+      const noteIdx = Math.floor(bStep / 2) % currentChord.length;
+      const noteDur = (bStep === 0 || bStep === 8) ? stepDur * 3.8 : stepDur * 2.2;
+      const velocity = (bStep === 0 || bStep === 8) ? 0.75 : 0.58;
+      this.playPianoNote(currentChord[noteIdx], time, noteDur, velocity);
     }
 
-    // 4. Catchy Lead Melody (Sustained notes & phrasing)
+    // Right hand: Expressive Piano Melody with Verse & Chorus (Estribillo)
     const melody = [
-      523.25, 523.25, 659.25, 0, 783.99, 783.99, 659.25, 0, 523.25, 587.33, 659.25, 698.46, 783.99, 0, 1046.5, 0,
-      880.0, 880.0, 698.46, 0, 783.99, 783.99, 659.25, 0, 587.33, 659.25, 587.33, 523.25, 587.33, 0, 783.99, 0,
-      523.25, 523.25, 659.25, 0, 783.99, 783.99, 880.0, 0, 1046.5, 1046.5, 987.77, 880.0, 783.99, 0, 659.25, 0,
-      698.46, 698.46, 659.25, 0, 587.33, 659.25, 523.25, 0, 440.0, 493.88, 523.25, 587.33, 523.25, 0, 0, 0
+      // Bar 0 (C)
+      659.25, 0, 783.99, 0, 659.25, 0, 587.33, 0, 523.25, 0, 587.33, 0, 659.25, 0, 0, 0,
+      // Bar 1 (Am)
+      880.00, 0, 783.99, 0, 659.25, 0, 523.25, 0, 587.33, 0, 0, 0, 659.25, 0, 0, 0,
+      // Bar 2 (F)
+      698.46, 0, 659.25, 0, 587.33, 0, 523.25, 0, 440.00, 0, 523.25, 0, 587.33, 0, 0, 0,
+      // Bar 3 (G)
+      783.99, 0, 0, 0, 659.25, 0, 587.33, 0, 523.25, 0, 493.88, 0, 523.25, 0, 0, 0,
+
+      // Bar 4 (C)
+      659.25, 0, 783.99, 0, 880.00, 0, 783.99, 0, 659.25, 0, 587.33, 0, 523.25, 0, 0, 0,
+      // Bar 5 (Em)
+      659.25, 0, 783.99, 0, 987.77, 0, 880.00, 0, 783.99, 0, 0, 0, 659.25, 0, 0, 0,
+      // Bar 6 (Dm)
+      587.33, 0, 659.25, 0, 698.46, 0, 783.99, 0, 880.00, 0, 783.99, 0, 698.46, 0, 0, 0,
+      // Bar 7 (G turnaround into Chorus)
+      783.99, 0, 880.00, 0, 987.77, 0, 0, 0, 1046.50, 0, 987.77, 0, 783.99, 0, 0, 0,
+
+      // =====================================
+      // BARS 8-15: ESTRIBILLO (CHORUS)
+      // =====================================
+      // Bar 8 (F - Chorus Theme)
+      880.00, 0, 1046.50, 0, 987.77, 0, 880.00, 0, 783.99, 0, 880.00, 0, 1046.50, 0, 0, 0,
+      // Bar 9 (G)
+      987.77, 0, 783.99, 0, 880.00, 0, 987.77, 0, 1046.50, 0, 0, 0, 987.77, 0, 0, 0,
+      // Bar 10 (Em)
+      783.99, 0, 987.77, 0, 880.00, 0, 783.99, 0, 659.25, 0, 783.99, 0, 880.00, 0, 0, 0,
+      // Bar 11 (Am - Emotional Climax)
+      880.00, 0, 1046.50, 0, 1174.66, 0, 1046.50, 0, 880.00, 0, 0, 0, 783.99, 0, 0, 0,
+
+      // Bar 12 (Dm)
+      698.46, 0, 880.00, 0, 783.99, 0, 698.46, 0, 659.25, 0, 0, 0, 587.33, 0, 0, 0,
+      // Bar 13 (G)
+      783.99, 0, 880.00, 0, 783.99, 0, 659.25, 0, 587.33, 0, 0, 0, 493.88, 0, 0, 0,
+      // Bar 14 (C)
+      523.25, 0, 659.25, 0, 783.99, 0, 0, 0, 1046.50, 0, 0, 0, 783.99, 0, 0, 0,
+      // Bar 15 (C - Warm Peaceful Close)
+      659.25, 0, 587.33, 0, 523.25, 0, 0, 0, 523.25, 0, 0, 0, 0, 0, 0, 0
     ];
-    if (melody[s] && melody[s] > 0) {
-      this.play16BitLead(melody[s], time, stepDur * 2.1);
+
+    const note = melody[s];
+    if (note && note > 0) {
+      const isChorus = bar >= 8;
+      const velocity = isChorus ? 0.90 : 0.80;
+      const dur = (s % 4 === 0) ? stepDur * 3.4 : stepDur * 2.2;
+      this.playPianoNote(note, time, dur, velocity);
     }
   }
 
@@ -1277,27 +1396,96 @@ class SoundManager {
     }
   }
 
-  // STAGE 5: LA MARISQUERÍA DEL PULPO (60s California Surf Rock)
+  // STAGE 5: LA MARISQUERÍA DEL PULPO (Ocean Breeze Concert Piano with Chorus - Tempo 100)
   scheduleStage5Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    // Fast Surf Drums
-    if (bStep % 4 === 0 || bStep === 10) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 12) this.play16BitSnare(time);
-    this.play16BitHiHat(time, true);
+    const s = step % 256;              // 16 bars @ 16 steps = 256 steps
+    const bar = Math.floor(s / 16);    // 0..15 (0..7: Verso, 8..15: Estribillo)
+    const bStep = s % 16;              // 0..15
 
-    // Continuous Surf Bass
-    const surfBass = [55.0, 55.0, 65.41, 73.42, 82.41, 73.42, 65.41, 55.0];
+    // Harmonic Piano Chords (G major / E minor sea breeze progression - gentle mid register)
+    // Verso: G -> Em -> C -> D -> G -> Em -> Am -> D7
+    // Estribillo: C -> D -> Bm -> Em -> C -> D -> G -> G
+    const leftHandProgression = [
+      // Bars 0-7: VERSO
+      [196.00, 293.66, 392.00, 493.88], // G:   G3, D4, G4, B4
+      [164.81, 246.94, 329.63, 392.00], // Em:  E3, B3, E4, G4
+      [130.81, 196.00, 261.63, 329.63], // C:   C3, G3, C4, E4
+      [146.83, 220.00, 293.66, 369.99], // D:   D3, A3, D4, F#4
+      [196.00, 293.66, 392.00, 493.88], // G:   G3, D4, G4, B4
+      [164.81, 246.94, 329.63, 392.00], // Em:  E3, B3, E4, G4
+      [220.00, 261.63, 329.63, 440.00], // Am:  A3, C4, E4, A4
+      [146.83, 220.00, 261.63, 369.99], // D7:  D3, A3, C4, F#4
+
+      // Bars 8-15: ESTRIBILLO (Chorus)
+      [130.81, 196.00, 261.63, 329.63], // C:   C3, G3, C4, E4
+      [146.83, 220.00, 293.66, 369.99], // D:   D3, A3, D4, F#4
+      [246.94, 293.66, 369.99, 493.88], // Bm:  B3, D4, F#4, B4
+      [164.81, 246.94, 329.63, 392.00], // Em:  E3, B3, E4, G4
+      [130.81, 196.00, 261.63, 329.63], // C:   C3, G3, C4, E4
+      [146.83, 220.00, 293.66, 369.99], // D:   D3, A3, D4, F#4
+      [196.00, 293.66, 392.00, 493.88], // G:   G3, D4, G4, B4
+      [196.00, 293.66, 392.00, 587.33]  // G:   G3, D4, G4, D5 (Warm oceanic finish)
+    ];
+
+    const currentChord = leftHandProgression[bar];
+
+    // Left hand: Rolling oceanic piano arpeggio
     if (bStep % 2 === 0) {
-      this.play16BitBass(surfBass[Math.floor(bStep / 2)], time, stepDur * 1.8);
+      const noteIdx = Math.floor(bStep / 2) % currentChord.length;
+      const noteDur = (bStep === 0 || bStep === 8) ? stepDur * 3.6 : stepDur * 2.2;
+      const velocity = (bStep === 0 || bStep === 8) ? 0.74 : 0.56;
+      this.playPianoNote(currentChord[noteIdx], time, noteDur, velocity);
     }
 
-    // Fast Surf Tremolo Guitar Lead
-    const surfRiff = [
-      440.0, 440.0, 493.88, 523.25, 587.33, 587.33, 659.25, 698.46,
-      783.99, 698.46, 659.25, 587.33, 523.25, 493.88, 440.0, 415.3
+    // Right hand: Ocean breeze lyrical melody with Verse & Chorus (Estribillo)
+    const melody = [
+      // Bar 0 (G)
+      493.88, 0, 587.33, 0, 659.25, 0, 587.33, 0, 493.88, 0, 440.00, 0, 392.00, 0, 440.00, 0,
+      // Bar 1 (Em)
+      493.88, 0, 392.00, 0, 440.00, 0, 493.88, 0, 587.33, 0, 0, 0, 493.88, 0, 0, 0,
+      // Bar 2 (C)
+      523.25, 0, 493.88, 0, 440.00, 0, 392.00, 0, 329.63, 0, 392.00, 0, 440.00, 0, 0, 0,
+      // Bar 3 (D)
+      587.33, 0, 0, 0, 493.88, 0, 440.00, 0, 392.00, 0, 369.99, 0, 392.00, 0, 0, 0,
+
+      // Bar 4 (G)
+      493.88, 0, 587.33, 0, 783.99, 0, 739.99, 0, 659.25, 0, 587.33, 0, 493.88, 0, 0, 0,
+      // Bar 5 (Em)
+      659.25, 0, 783.99, 0, 880.00, 0, 783.99, 0, 659.25, 0, 0, 0, 587.33, 0, 0, 0,
+      // Bar 6 (Am)
+      523.25, 0, 587.33, 0, 659.25, 0, 739.99, 0, 880.00, 0, 783.99, 0, 659.25, 0, 0, 0,
+      // Bar 7 (D7 turnaround into Chorus)
+      739.99, 0, 783.99, 0, 880.00, 0, 0, 0, 987.77, 0, 880.00, 0, 739.99, 0, 0, 0,
+
+      // =====================================
+      // BARS 8-15: ESTRIBILLO (CHORUS)
+      // =====================================
+      // Bar 8 (C - Chorus Anthem)
+      783.99, 0, 880.00, 0, 987.77, 0, 1046.50, 0, 987.77, 0, 880.00, 0, 783.99, 0, 0, 0,
+      // Bar 9 (D)
+      880.00, 0, 987.77, 0, 1046.50, 0, 1174.66, 0, 1046.50, 0, 0, 0, 987.77, 0, 0, 0,
+      // Bar 10 (Bm)
+      739.99, 0, 880.00, 0, 987.77, 0, 1174.66, 0, 987.77, 0, 880.00, 0, 739.99, 0, 0, 0,
+      // Bar 11 (Em - Emotional High Tide)
+      783.99, 0, 987.77, 0, 880.00, 0, 783.99, 0, 659.25, 0, 0, 0, 587.33, 0, 0, 0,
+
+      // Bar 12 (C)
+      659.25, 0, 783.99, 0, 880.00, 0, 987.77, 0, 880.00, 0, 0, 0, 783.99, 0, 0, 0,
+      // Bar 13 (D)
+      880.00, 0, 783.99, 0, 739.99, 0, 587.33, 0, 493.88, 0, 0, 0, 440.00, 0, 0, 0,
+      // Bar 14 (G)
+      392.00, 0, 493.88, 0, 587.33, 0, 0, 0, 783.99, 0, 0, 0, 587.33, 0, 0, 0,
+      // Bar 15 (G - Calm Sea Resolution)
+      493.88, 0, 440.00, 0, 392.00, 0, 0, 0, 392.00, 0, 0, 0, 0, 0, 0, 0
     ];
-    this.play16BitLead(surfRiff[bStep], time, stepDur * 0.95);
+
+    const note = melody[s];
+    if (note && note > 0) {
+      const isChorus = bar >= 8;
+      const velocity = isChorus ? 0.92 : 0.82;
+      const dur = (s % 4 === 0) ? stepDur * 3.4 : stepDur * 2.2;
+      this.playPianoNote(note, time, dur, velocity);
+    }
   }
 
   // STAGE 6: LA ESTACIÓN DE CAFÉ & BARISTA (Smooth Bebop / Lo-Fi Coffee Jazz)
@@ -1332,25 +1520,96 @@ class SoundManager {
     if (vibe[bStep]) this.playBellPluck(vibe[bStep], time, stepDur * 2.5);
   }
 
-  // STAGE 7: LA PASTELERÍA FELINA (Kawaii Chiptune Pop)
+  // STAGE 7: LA PASTELERÍA FELINA (Sweet Confectionery Piano Romance with Chorus - Tempo 100)
   scheduleStage7Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    // Electro Pop Beat
-    if (bStep % 4 === 0) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 12) this.play16BitSnare(time);
-    this.play16BitHiHat(time, true);
+    const s = step % 256;              // 16 bars @ 16 steps = 256 steps
+    const bar = Math.floor(s / 16);    // 0..15 (0..7: Verso, 8..15: Estribillo)
+    const bStep = s % 16;              // 0..15
 
-    // Sparkle Bell Arpeggio
-    const arpNotes = [392.0, 493.88, 587.33, 783.99];
-    this.play16BitArp(arpNotes[bStep % 4], time, stepDur * 0.95);
+    // Harmonic Piano Chords (F Major / D Minor pastry romance - gentle mid-register, no sub-bass)
+    // Verso: F -> Dm -> Bb -> C -> F -> Dm -> Gm -> C7
+    // Estribillo: Bb -> C -> Am -> Dm -> Gm -> C -> F -> F
+    const leftHandProgression = [
+      // Bars 0-7: VERSO
+      [174.61, 261.63, 349.23, 440.00], // F:   F3, C4, F4, A4
+      [146.83, 220.00, 293.66, 349.23], // Dm:  D3, A3, D4, F4
+      [174.61, 233.08, 293.66, 349.23], // Bb:  F3, Bb3, D4, F4
+      [130.81, 196.00, 261.63, 329.63], // C:   C3, G3, C4, E4
+      [174.61, 261.63, 349.23, 440.00], // F:   F3, C4, F4, A4
+      [146.83, 220.00, 293.66, 349.23], // Dm:  D3, A3, D4, F4
+      [196.00, 233.08, 293.66, 392.00], // Gm:  G3, Bb3, D4, G4
+      [130.81, 196.00, 233.08, 329.63], // C7:  C3, G3, Bb3, E4
 
-    // Bubblegum Bass on every 8th note
-    if (bStep % 2 === 0) this.play16BitBass(98.0 * ((bStep % 4 === 2) ? 1.5 : 1), time, stepDur * 1.8);
+      // Bars 8-15: ESTRIBILLO (Chorus)
+      [174.61, 233.08, 349.23, 466.16], // Bb:  F3, Bb3, F4, Bb4
+      [196.00, 261.63, 329.63, 523.25], // C:   G3, C4, E4, C5
+      [220.00, 261.63, 329.63, 440.00], // Am:  A3, C4, E4, A4
+      [146.83, 220.00, 293.66, 349.23], // Dm:  D3, A3, D4, F4
+      [196.00, 233.08, 293.66, 392.00], // Gm:  G3, Bb3, D4, G4
+      [196.00, 261.63, 329.63, 523.25], // C:   G3, C4, E4, C5
+      [174.61, 261.63, 349.23, 440.00], // F:   F3, C4, F4, A4
+      [174.61, 261.63, 349.23, 523.25]  // F:   F3, C4, F4, C5 (Tender resolution)
+    ];
 
-    // Bright Sparkle Lead
-    const kawaii = [783.99, 0, 880.0, 0, 987.77, 0, 1046.5, 0, 987.77, 880.0, 783.99, 0, 659.25, 0, 783.99, 0];
-    if (kawaii[bStep]) this.play16BitLead(kawaii[bStep], time, stepDur * 2.0);
+    const currentChord = leftHandProgression[bar];
+
+    // Left hand: Flowing 8th-note pastry arpeggios
+    if (bStep % 2 === 0) {
+      const noteIdx = Math.floor(bStep / 2) % currentChord.length;
+      const noteDur = (bStep === 0 || bStep === 8) ? stepDur * 3.6 : stepDur * 2.2;
+      const velocity = (bStep === 0 || bStep === 8) ? 0.72 : 0.54;
+      this.playPianoNote(currentChord[noteIdx], time, noteDur, velocity);
+    }
+
+    // Right hand: Expressive Parisian melody with Verse & Chorus (Estribillo)
+    const melody = [
+      // Bar 0 (F)
+      440.00, 0, 523.25, 0, 698.46, 0, 659.25, 0, 587.33, 0, 523.25, 0, 440.00, 0, 0, 0,
+      // Bar 1 (Dm)
+      349.23, 0, 440.00, 0, 587.33, 0, 523.25, 0, 440.00, 0, 0, 0, 392.00, 0, 0, 0,
+      // Bar 2 (Bb)
+      293.66, 0, 349.23, 0, 466.16, 0, 440.00, 0, 392.00, 0, 349.23, 0, 392.00, 0, 0, 0,
+      // Bar 3 (C)
+      392.00, 0, 440.00, 0, 466.16, 0, 523.25, 0, 587.33, 0, 0, 0, 523.25, 0, 0, 0,
+
+      // Bar 4 (F)
+      523.25, 0, 587.33, 0, 698.46, 0, 783.99, 0, 880.00, 0, 783.99, 0, 698.46, 0, 0, 0,
+      // Bar 5 (Dm)
+      880.00, 0, 783.99, 0, 698.46, 0, 587.33, 0, 523.25, 0, 0, 0, 440.00, 0, 0, 0,
+      // Bar 6 (Gm)
+      392.00, 0, 466.16, 0, 587.33, 0, 698.46, 0, 659.25, 0, 587.33, 0, 523.25, 0, 0, 0,
+      // Bar 7 (C7 turnaround into Chorus)
+      783.99, 0, 698.46, 0, 659.25, 0, 783.99, 0, 880.00, 0, 0, 0, 932.33, 0, 0, 0,
+
+      // =====================================
+      // BARS 8-15: ESTRIBILLO (CHORUS)
+      // =====================================
+      // Bar 8 (Bb - Soaring Romance)
+      880.00, 0, 932.33, 0, 1046.50, 0, 932.33, 0, 880.00, 0, 783.99, 0, 698.46, 0, 0, 0,
+      // Bar 9 (C)
+      783.99, 0, 880.00, 0, 932.33, 0, 880.00, 0, 783.99, 0, 659.25, 0, 587.33, 0, 0, 0,
+      // Bar 10 (Am)
+      698.46, 0, 783.99, 0, 880.00, 0, 783.99, 0, 698.46, 0, 659.25, 0, 587.33, 0, 0, 0,
+      // Bar 11 (Dm)
+      587.33, 0, 698.46, 0, 880.00, 0, 698.46, 0, 587.33, 0, 0, 0, 523.25, 0, 0, 0,
+
+      // Bar 12 (Gm)
+      783.99, 0, 880.00, 0, 932.33, 0, 880.00, 0, 783.99, 0, 698.46, 0, 587.33, 0, 0, 0,
+      // Bar 13 (C)
+      783.99, 0, 1046.50, 0, 932.33, 0, 880.00, 0, 783.99, 0, 0, 0, 659.25, 0, 0, 0,
+      // Bar 14 (F)
+      698.46, 0, 880.00, 0, 1046.50, 0, 0, 0, 880.00, 0, 0, 0, 698.46, 0, 0, 0,
+      // Bar 15 (F - Tender Pastry Resolution)
+      698.46, 0, 523.25, 0, 440.00, 0, 0, 0, 349.23, 0, 0, 0, 0, 0, 0, 0
+    ];
+
+    const note = melody[s];
+    if (note && note > 0) {
+      const isChorus = bar >= 8;
+      const velocity = isChorus ? 0.90 : 0.80;
+      const dur = (s % 4 === 0) ? stepDur * 3.4 : stepDur * 2.2;
+      this.playPianoNote(note, time, dur, velocity);
+    }
   }
 
   // STAGE 8: EL ASADOR DEL CASTILLO (Medieval Battle March)
@@ -1537,6 +1796,11 @@ class SoundManager {
     this.bgmSuppressKick = false;
     this.bgmSuppressSnare = false;
 
+    // Stages 1, 5, and 7 are pure acoustic piano compositions with internal Verse + Chorus structures
+    if (stageNum === 1 || stageNum === 5 || stageNum === 7) {
+      return;
+    }
+
     if (bar < 4) {
       // INICIO (Intro): melodic/harmonic intro before full drums enter
       if (bar < 2) {
@@ -1625,13 +1889,13 @@ class SoundManager {
 
     // Original Tempo definition per stage
     const STAGE_TEMPOS = {
-      1: 154,  // Kitchen Arcade Chiptune
+      1: 100,  // Concert Piano Ballad with Chorus (Tempo 100)
       2: 132,  // Latin Salsa Montuno
       3: 172,  // KILOBURNER BOSS HEAVY METAL / HARD ROCK
       4: 140,  // French Bistro Swing
-      5: 160,  // Surf Rock
+      5: 100,  // Ocean Breeze Concert Piano with Chorus (Tempo 100)
       6: 114,  // Barista Bebop Lo-Fi
-      7: 166,  // Kawaii Chiptune Pop
+      7: 100,  // Confectionery Piano Romance with Chorus (Tempo 100)
       8: 134,  // Medieval Castle March
       9: 146,  // Dragon Forge Industrial Metal
       10: 138, // Pirate Sea Shanty
