@@ -851,6 +851,95 @@ class SoundManager {
   }
 
   // =========================================================================
+  // CINEMATIC MATRIX SYNTHESIZERS (STAGE 5)
+  // Lush layered strings & resonant cyber bass for "Clubbed to Death" & "Spybreak"
+  // =========================================================================
+
+  playMatrixStrings(freq, time, dur, velocity = 0.75) {
+    if (!this.bgmMasterGain || !this.ctx || !freq) return;
+    try {
+      const osc1 = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const osc3 = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+
+      osc1.type = 'sawtooth';
+      osc2.type = 'sawtooth';
+      osc3.type = 'triangle';
+
+      osc1.frequency.setValueAtTime(freq, time);
+      osc2.frequency.setValueAtTime(freq * 1.004, time); // Lush detuning
+      osc3.frequency.setValueAtTime(freq * 0.996, time);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1400, time);
+      filter.frequency.exponentialRampToValueAtTime(3200, time + dur * 0.4);
+      filter.frequency.exponentialRampToValueAtTime(1200, time + dur);
+      filter.Q.setValueAtTime(1.4, time);
+
+      const peak = 0.17 * velocity;
+      gain.gain.setValueAtTime(0.001, time);
+      gain.gain.linearRampToValueAtTime(peak, time + 0.05); // String swell attack
+      gain.gain.exponentialRampToValueAtTime(peak * 0.85, time + dur * 0.7);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+      osc1.connect(filter);
+      osc2.connect(filter);
+      osc3.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.bgmMasterGain);
+
+      osc1.start(time);
+      osc2.start(time);
+      osc3.start(time);
+      osc1.stop(time + dur + 0.05);
+      osc2.stop(time + dur + 0.05);
+      osc3.stop(time + dur + 0.05);
+    } catch (e) {}
+  }
+
+  playMatrixBass(freq, time, dur, acid = false) {
+    if (!this.bgmMasterGain || !this.ctx || !freq) return;
+    try {
+      const osc = this.ctx.createOscillator();
+      const sub = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sawtooth';
+      sub.type = 'square';
+      osc.frequency.setValueAtTime(freq, time);
+      sub.frequency.setValueAtTime(freq * 0.5, time);
+
+      filter.type = 'lowpass';
+      if (acid) {
+        filter.frequency.setValueAtTime(2800, time);
+        filter.frequency.exponentialRampToValueAtTime(450, time + dur * 0.7);
+        filter.Q.setValueAtTime(5.5, time); // Resonant 303 squelch
+      } else {
+        filter.frequency.setValueAtTime(1200, time);
+        filter.frequency.exponentialRampToValueAtTime(320, time + dur * 0.85);
+        filter.Q.setValueAtTime(2.2, time);
+      }
+
+      const peak = acid ? 0.22 : 0.24;
+      gain.gain.setValueAtTime(peak, time);
+      gain.gain.exponentialRampToValueAtTime(0.005, time + dur * 0.95);
+
+      osc.connect(filter);
+      sub.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.bgmMasterGain);
+
+      osc.start(time);
+      sub.start(time);
+      osc.stop(time + dur);
+      sub.stop(time + dur);
+    } catch (e) {}
+  }
+
+  // =========================================================================
   // GENERAL 16-BIT MULTI-GENRE INSTRUMENT SUITE (STAGES 1, 2, 4-16)
   // Full-body, high-impact arcade instruments
   // =========================================================================
@@ -1396,95 +1485,256 @@ class SoundManager {
     }
   }
 
-  // STAGE 5: LA MARISQUERÍA DEL PULPO (Ocean Breeze Concert Piano with Chorus - Tempo 100)
+  // STAGE 5: LA MARISQUERÍA DEL PULPO - "THE MATRIX SUITE" (Clubbed to Death & Spybreak!)
+  // Full 32-Bar Cinematic Breakbeat & Orchestral Cyber-Suite (512 steps, ~76 seconds non-repeating loop)
+  // - Phase 1 (Bars 0-3):   Digital Code Rain & Atmospheric Mystery (Piano + High Code Plucks)
+  // - Phase 2 (Bars 4-11):  "Clubbed to Death" Theme (Big Beat Drums, Matrix Strings & Melodic Piano)
+  // - Phase 3 (Bars 12-19): "Spybreak!" Lobby Shootout (Pumping Acid Bass, Rapid Synth Lead & Don Davis Brass Stabs)
+  // - Phase 4 (Bars 20-27): Grand Climax (Full Orchestral Octaves, Power Chords & Drum Inversions)
+  // - Phase 5 (Bars 28-31): Code Rain Deconstruction & Don Davis Polytonal Brass Bridge
   scheduleStage5Step(step, time, stepDur) {
-    const s = step % 256;              // 16 bars @ 16 steps = 256 steps
-    const bar = Math.floor(s / 16);    // 0..15 (0..7: Verso, 8..15: Estribillo)
+    const s = step % 512;              // Full 32-bar cycle (512 steps)
+    const bar = Math.floor(s / 16);    // 0..31
     const bStep = s % 16;              // 0..15
 
-    // Harmonic Piano Chords (G major / E minor sea breeze progression - gentle mid register)
-    // Verso: G -> Em -> C -> D -> G -> Em -> Am -> D7
-    // Estribillo: C -> D -> Bm -> Em -> C -> D -> G -> G
-    const leftHandProgression = [
-      // Bars 0-7: VERSO
-      [196.00, 293.66, 392.00, 493.88], // G:   G3, D4, G4, B4
-      [164.81, 246.94, 329.63, 392.00], // Em:  E3, B3, E4, G4
-      [130.81, 196.00, 261.63, 329.63], // C:   C3, G3, C4, E4
-      [146.83, 220.00, 293.66, 369.99], // D:   D3, A3, D4, F#4
-      [196.00, 293.66, 392.00, 493.88], // G:   G3, D4, G4, B4
-      [164.81, 246.94, 329.63, 392.00], // Em:  E3, B3, E4, G4
-      [220.00, 261.63, 329.63, 440.00], // Am:  A3, C4, E4, A4
-      [146.83, 220.00, 261.63, 369.99], // D7:  D3, A3, C4, F#4
-
-      // Bars 8-15: ESTRIBILLO (Chorus)
-      [130.81, 196.00, 261.63, 329.63], // C:   C3, G3, C4, E4
-      [146.83, 220.00, 293.66, 369.99], // D:   D3, A3, D4, F#4
-      [246.94, 293.66, 369.99, 493.88], // Bm:  B3, D4, F#4, B4
-      [164.81, 246.94, 329.63, 392.00], // Em:  E3, B3, E4, G4
-      [130.81, 196.00, 261.63, 329.63], // C:   C3, G3, C4, E4
-      [146.83, 220.00, 293.66, 369.99], // D:   D3, A3, D4, F#4
-      [196.00, 293.66, 392.00, 493.88], // G:   G3, D4, G4, B4
-      [196.00, 293.66, 392.00, 587.33]  // G:   G3, D4, G4, D5 (Warm oceanic finish)
-    ];
-
-    const currentChord = leftHandProgression[bar];
-
-    // Left hand: Rolling oceanic piano arpeggio
-    if (bStep % 2 === 0) {
-      const noteIdx = Math.floor(bStep / 2) % currentChord.length;
-      const noteDur = (bStep === 0 || bStep === 8) ? stepDur * 3.6 : stepDur * 2.2;
-      const velocity = (bStep === 0 || bStep === 8) ? 0.74 : 0.56;
-      this.playPianoNote(currentChord[noteIdx], time, noteDur, velocity);
+    // =========================================================================
+    // 1. DRUMS & PERCUSSION (Big Beat / Trip-Hop / Cyber Action)
+    // =========================================================================
+    if (bar >= 4 && bar < 28) {
+      if (bar < 12) {
+        // Phase 2: Clubbed to Death Breakbeat
+        if (bStep === 0 && bar === 4) this.play16BitCrash(time);
+        if (bStep === 0 || bStep === 7 || bStep === 10) this.playRockKick(time);
+        if (bStep === 4 || bStep === 12) this.playRockSnare(time);
+        else if (bStep === 15 && bar % 2 === 1) this.playRockSnare(time); // Ghost snare
+        this.playRockHiHat(time, bStep % 2 === 1);
+        if (bar === 11 && bStep >= 12) this.playRockSnare(time); // Pre-drop snare roll
+      } else if (bar < 20) {
+        // Phase 3: Spybreak! Fast Heavy Breakbeat
+        if (bStep === 0 && bar === 12) this.play16BitCrash(time);
+        if (bStep === 0 || bStep === 3 || bStep === 6 || bStep === 8 || bStep === 10 || bStep === 14) {
+          this.playRockKick(time);
+        }
+        if (bStep === 4 || bStep === 12) this.playRockSnare(time);
+        else if (bStep === 15) this.playRockSnare(time);
+        this.playRockHiHat(time, true);
+        if (bar === 19 && bStep >= 10 && bStep % 2 === 0) this.playRockSnare(time);
+      } else {
+        // Phase 4: Epic Climax Drums
+        if (bStep === 0 && (bar === 20 || bar === 24)) this.play16BitCrash(time);
+        if (bStep === 0 || bStep === 6 || bStep === 8 || bStep === 10) this.playRockKick(time);
+        if (bStep === 4 || bStep === 12 || bStep === 14) this.playRockSnare(time);
+        this.playRockHiHat(time, bStep % 2 === 1);
+      }
+    } else {
+      // Atmospheric Rain / Bridge Drums (Bars 0-3 and 28-31)
+      if (bar === 3 && (bStep === 12 || bStep === 14)) this.playRockSnare(time);
+      if (bar >= 28 && (bStep === 0 || bStep === 8)) this.playRockKick(time);
+      if (bar >= 28) this.playRockHiHat(time, bStep % 4 === 2);
     }
 
-    // Right hand: Ocean breeze lyrical melody with Verse & Chorus (Estribillo)
-    const melody = [
-      // Bar 0 (G)
-      493.88, 0, 587.33, 0, 659.25, 0, 587.33, 0, 493.88, 0, 440.00, 0, 392.00, 0, 440.00, 0,
-      // Bar 1 (Em)
-      493.88, 0, 392.00, 0, 440.00, 0, 493.88, 0, 587.33, 0, 0, 0, 493.88, 0, 0, 0,
-      // Bar 2 (C)
-      523.25, 0, 493.88, 0, 440.00, 0, 392.00, 0, 329.63, 0, 392.00, 0, 440.00, 0, 0, 0,
-      // Bar 3 (D)
-      587.33, 0, 0, 0, 493.88, 0, 440.00, 0, 392.00, 0, 369.99, 0, 392.00, 0, 0, 0,
+    // =========================================================================
+    // 2. GREEN DIGITAL RAIN / CYBER BELLS (Falling Code)
+    // =========================================================================
+    if (bar < 4 || bar >= 28) {
+      // Trickling high frequencies like green matrix glyphs cascading down
+      const rainPatterns = {
+        0: [0, 1760.0, 0, 1479.98, 0, 1174.66, 0, 880.0],
+        1: [0, 1864.66, 0, 1396.91, 0, 1174.66, 0, 932.33],
+        2: [0, 1567.98, 0, 1174.66, 0, 932.33, 0, 783.99],
+        3: [0, 1760.0, 0, 1318.51, 0, 1108.73, 0, 880.0]
+      };
+      const rainIdx = (bar < 4) ? (bar % 4) : ((bar - 28) % 4);
+      const rainNotes = rainPatterns[rainIdx];
+      if (rainNotes && bStep % 2 === 0) {
+        const note = rainNotes[Math.floor(bStep / 2)];
+        if (note > 0) this.playBellPluck(note, time, stepDur * 1.5);
+      }
+    }
 
-      // Bar 4 (G)
-      493.88, 0, 587.33, 0, 783.99, 0, 739.99, 0, 659.25, 0, 587.33, 0, 493.88, 0, 0, 0,
-      // Bar 5 (Em)
-      659.25, 0, 783.99, 0, 880.00, 0, 783.99, 0, 659.25, 0, 0, 0, 587.33, 0, 0, 0,
-      // Bar 6 (Am)
-      523.25, 0, 587.33, 0, 659.25, 0, 739.99, 0, 880.00, 0, 783.99, 0, 659.25, 0, 0, 0,
-      // Bar 7 (D7 turnaround into Chorus)
-      739.99, 0, 783.99, 0, 880.00, 0, 0, 0, 987.77, 0, 880.00, 0, 739.99, 0, 0, 0,
+    // =========================================================================
+    // 3. BASSLINE
+    // =========================================================================
+    if (bar >= 4 && bar < 12) {
+      // Clubbed to Death: Driving Dm -> Bb -> Gm -> A7 bassline
+      const bassProg = [
+        [146.83, 146.83, 146.83, 174.61, 146.83, 146.83, 220.0, 174.61], // Bar 4 (Dm)
+        [116.54, 116.54, 116.54, 146.83, 116.54, 116.54, 174.61, 146.83], // Bar 5 (Bb)
+        [98.00,  98.00,  98.00,  116.54, 98.00,  98.00,  146.83, 116.54], // Bar 6 (Gm)
+        [110.00, 110.00, 110.00, 138.59, 110.00, 110.00, 164.81, 138.59], // Bar 7 (A7)
+        [146.83, 146.83, 146.83, 174.61, 146.83, 146.83, 220.0, 174.61], // Bar 8 (Dm)
+        [116.54, 116.54, 116.54, 146.83, 116.54, 116.54, 174.61, 146.83], // Bar 9 (Bb)
+        [98.00,  98.00,  98.00,  116.54, 98.00,  98.00,  146.83, 116.54], // Bar 10 (Gm)
+        [110.00, 138.59, 164.81, 196.00, 220.00, 277.18, 329.63, 440.00]  // Bar 11 (A build)
+      ];
+      if (bStep % 2 === 0) {
+        const p = bassProg[bar - 4];
+        this.playMatrixBass(p[Math.floor(bStep / 2)], time, stepDur * 1.8, false);
+      }
+    } else if (bar >= 12 && bar < 20) {
+      // Spybreak! Acid 303 Espionage Riff in D
+      const spyBass = [73.42, 73.42, 87.31, 98.0, 103.83, 110.0, 87.31, 73.42]; // D, D, F, G, G#, A, F, D
+      if (bStep % 2 === 0) {
+        this.playMatrixBass(spyBass[Math.floor(bStep / 2)], time, stepDur * 1.6, true);
+      }
+    } else if (bar >= 20 && bar < 28) {
+      // Climax: Power Root Bass
+      const climaxBassRoots = [146.83, 116.54, 98.00, 110.00, 146.83, 116.54, 98.00, 110.00];
+      if (bStep % 2 === 0) {
+        const root = climaxBassRoots[bar - 20];
+        const octave = (bStep === 4 || bStep === 12) ? root * 2 : root;
+        this.playMatrixBass(octave, time, stepDur * 1.9, false);
+      }
+    }
 
-      // =====================================
-      // BARS 8-15: ESTRIBILLO (CHORUS)
-      // =====================================
-      // Bar 8 (C - Chorus Anthem)
-      783.99, 0, 880.00, 0, 987.77, 0, 1046.50, 0, 987.77, 0, 880.00, 0, 783.99, 0, 0, 0,
-      // Bar 9 (D)
-      880.00, 0, 987.77, 0, 1046.50, 0, 1174.66, 0, 1046.50, 0, 0, 0, 987.77, 0, 0, 0,
-      // Bar 10 (Bm)
-      739.99, 0, 880.00, 0, 987.77, 0, 1174.66, 0, 987.77, 0, 880.00, 0, 739.99, 0, 0, 0,
-      // Bar 11 (Em - Emotional High Tide)
-      783.99, 0, 987.77, 0, 880.00, 0, 783.99, 0, 659.25, 0, 0, 0, 587.33, 0, 0, 0,
+    // =========================================================================
+    // 4. PIANO & ORCHESTRAL HARMONY CHORDS
+    // =========================================================================
+    const matrixChords = {
+      0:  [146.83, 220.0, 293.66, 349.23], // Dm
+      1:  [146.83, 233.08, 293.66, 349.23], // Bb/D
+      2:  [146.83, 196.0, 233.08, 293.66], // Gm/D
+      3:  [138.59, 220.0, 277.18, 329.63], // A7
+      4:  [146.83, 220.0, 293.66, 349.23], // Dm
+      5:  [116.54, 233.08, 293.66, 349.23], // Bb
+      6:  [98.00,  196.0, 233.08, 293.66], // Gm
+      7:  [110.00, 220.0, 277.18, 329.63], // A7
+      8:  [146.83, 220.0, 293.66, 349.23], // Dm
+      9:  [116.54, 233.08, 293.66, 349.23], // Bb
+      10: [98.00,  196.0, 233.08, 293.66], // Gm
+      11: [110.00, 220.0, 277.18, 329.63], // A7
+      20: [146.83, 293.66, 349.23, 440.00, 587.33], // Dm Power
+      21: [116.54, 233.08, 293.66, 349.23, 466.16], // Bb Power
+      22: [98.00,  196.00, 233.08, 293.66, 392.00], // Gm Power
+      23: [110.00, 220.00, 277.18, 329.63, 440.00], // A7 Power
+      24: [146.83, 293.66, 349.23, 440.00, 587.33], // Dm
+      25: [116.54, 233.08, 293.66, 349.23, 466.16], // Bb
+      26: [98.00,  196.00, 233.08, 293.66, 392.00], // Gm
+      27: [110.00, 220.00, 277.18, 329.63, 440.00]  // A7
+    };
 
-      // Bar 12 (C)
-      659.25, 0, 783.99, 0, 880.00, 0, 987.77, 0, 880.00, 0, 0, 0, 783.99, 0, 0, 0,
-      // Bar 13 (D)
-      880.00, 0, 783.99, 0, 739.99, 0, 587.33, 0, 493.88, 0, 0, 0, 440.00, 0, 0, 0,
-      // Bar 14 (G)
-      392.00, 0, 493.88, 0, 587.33, 0, 0, 0, 783.99, 0, 0, 0, 587.33, 0, 0, 0,
-      // Bar 15 (G - Calm Sea Resolution)
-      493.88, 0, 440.00, 0, 392.00, 0, 0, 0, 392.00, 0, 0, 0, 0, 0, 0, 0
-    ];
+    if (matrixChords[bar]) {
+      // Intro: Slow piano chords on beats 1 and 3
+      if (bar < 4 && (bStep === 0 || bStep === 8)) {
+        this.playPianoChord(matrixChords[bar], time, stepDur * 7.5, 0.70);
+      }
+      // Climax: Massive layered power chords on beats 1 and 3
+      else if (bar >= 20 && bar < 28 && (bStep === 0 || bStep === 8)) {
+        this.playPianoChord(matrixChords[bar], time, stepDur * 6.5, 0.88);
+      }
+    }
 
-    const note = melody[s];
-    if (note && note > 0) {
-      const isChorus = bar >= 8;
-      const velocity = isChorus ? 0.92 : 0.82;
-      const dur = (s % 4 === 0) ? stepDur * 3.4 : stepDur * 2.2;
-      this.playPianoNote(note, time, dur, velocity);
+    // =========================================================================
+    // 5. BRASS STABS & POLYTONAL SWELLS (Don Davis & Spybreak)
+    // =========================================================================
+    if (bar >= 12 && bar < 20) {
+      // Spybreak Brass Stabs on offbeat syncopations (steps 2, 6, 9, 13)
+      if (bStep === 2 || bStep === 6 || bStep === 9 || bStep === 13) {
+        const brassStabs = [
+          [293.66, 349.23, 440.00], // Dm stab (bar 12)
+          [349.23, 440.00, 523.25], // F stab (bar 13)
+          [392.00, 466.16, 587.33], // Gm stab (bar 14)
+          [415.30, 493.88, 587.33], // G#dim tension stab (bar 15)
+          [293.66, 349.23, 440.00], // Dm stab (bar 16)
+          [349.23, 440.00, 523.25], // F stab (bar 17)
+          [466.16, 587.33, 698.46], // Bb stab (bar 18)
+          [440.00, 554.37, 659.25]  // A major fanfare stab (bar 19)
+        ];
+        this.play16BitBrassStabs(brassStabs[bar - 12], time, stepDur * 2.5);
+      }
+    } else if (bar >= 28 && bar < 31) {
+      // Don Davis Signature Polytonal Horn Swells (Minor 2nd clashes)
+      if (bStep === 0 || bStep === 8) {
+        const polytonalHorns = [
+          [293.66, 349.23, 440.00], // Dm (bar 28)
+          [311.13, 369.99, 466.16], // Eb minor clash (bar 29 - Matrix signature!)
+          [277.18, 329.63, 440.00]  // A7 tension (bar 30)
+        ];
+        this.play16BitBrassStabs(polytonalHorns[bar - 28], time, stepDur * 6.5);
+      }
+    }
+
+    // =========================================================================
+    // 6. MELODIC LEAD & MATRIX STRINGS (Clubbed to Death & Spybreak Themes)
+    // =========================================================================
+    // Bars 4-11: CLUBBED TO DEATH - Main Theme
+    if (bar >= 4 && bar < 12) {
+      const ctdMelody = {
+        // Bar 4 (Dm)
+        64: 293.66, 68: 349.23, 70: 392.00, 72: 440.00, 76: 587.33,
+        // Bar 5 (Bb)
+        80: 523.25, 84: 466.16, 88: 440.00, 92: 392.00,
+        // Bar 6 (Gm)
+        96: 349.23, 100: 392.00, 102: 440.00, 104: 392.00, 108: 349.23,
+        // Bar 7 (A7)
+        112: 329.63, 118: 277.18, 120: 293.66, 124: 329.63,
+        // Bar 8 (Dm)
+        128: 587.33, 132: 698.46, 134: 659.25, 136: 587.33, 140: 523.25,
+        // Bar 9 (Bb)
+        144: 466.16, 148: 440.00, 152: 392.00, 156: 349.23,
+        // Bar 10 (Gm)
+        160: 392.00, 164: 440.00, 166: 466.16, 168: 440.00, 172: 392.00,
+        // Bar 11 (A7)
+        176: 440.00, 180: 493.88, 182: 554.37, 184: 587.33, 188: 659.25
+      };
+      const note = ctdMelody[s];
+      if (note) {
+        this.playMatrixStrings(note, time, stepDur * 3.6, 0.82);
+        this.playPianoNote(note, time, stepDur * 2.8, 0.78);
+      }
+    }
+    // Bars 12-19: SPYBREAK! - Espionage Action Synth Lead
+    else if (bar >= 12 && bar < 20) {
+      const spyMelody = {
+        // Bars 12-13 (Dm)
+        192: 440.00, 196: 523.25, 200: 587.33, 204: 698.46,
+        208: 587.33, 212: 523.25, 216: 440.00,
+        // Bars 14-15 (Gm / G#dim)
+        224: 587.33, 228: 698.46, 232: 830.61, 236: 880.00,
+        240: 783.99, 244: 698.46, 248: 587.33,
+        // Bars 16-17 (Dm / F)
+        256: 698.46, 260: 880.00, 264: 1046.50, 268: 1174.66,
+        272: 1046.50, 276: 880.00, 280: 698.46,
+        // Bars 18-19 (Bb / A)
+        288: 830.61, 292: 880.00, 296: 932.33, 300: 880.00,
+        304: 830.61, 308: 783.99, 312: 698.46, 316: 659.25
+      };
+      const note = spyMelody[s];
+      if (note) {
+        this.play16BitLead(note, time, stepDur * 2.8);
+      }
+    }
+    // Bars 20-27: GRAND CLIMAX - Full Orchestral Octaves of Clubbed to Death
+    else if (bar >= 20 && bar < 28) {
+      const climaxMelody = {
+        // Bar 20 (Dm)
+        320: 587.33, 324: 698.46, 326: 783.99, 328: 880.00, 332: 1174.66,
+        // Bar 21 (Bb)
+        336: 1046.50, 340: 932.33, 344: 880.00, 348: 783.99,
+        // Bar 22 (Gm)
+        352: 698.46, 356: 783.99, 358: 880.00, 360: 783.99, 364: 698.46,
+        // Bar 23 (A7)
+        368: 659.25, 374: 554.37, 376: 587.33, 380: 659.25,
+        // Bar 24 (Dm)
+        384: 1174.66, 388: 1046.50, 390: 932.33, 392: 880.00, 396: 932.33,
+        // Bar 25 (Bb)
+        400: 1046.50, 404: 880.00, 408: 783.99, 412: 698.46,
+        // Bar 26 (Gm)
+        416: 783.99, 420: 880.00, 422: 932.33, 424: 880.00, 428: 783.99,
+        // Bar 27 (A7)
+        432: 698.46, 436: 659.25, 440: 587.33, 444: 554.37
+      };
+      const note = climaxMelody[s];
+      if (note) {
+        // Soaring Strings
+        this.playMatrixStrings(note, time, stepDur * 3.8, 0.95);
+        // Octave reinforcement
+        if (note >= 587.33) {
+          this.playMatrixStrings(note * 0.5, time, stepDur * 3.5, 0.70);
+        }
+        // Piano strike
+        this.playPianoNote(note, time, stepDur * 2.8, 0.85);
+      }
     }
   }
 
@@ -1893,7 +2143,7 @@ class SoundManager {
       2: 132,  // Latin Salsa Montuno
       3: 172,  // KILOBURNER BOSS HEAVY METAL / HARD ROCK
       4: 140,  // French Bistro Swing
-      5: 100,  // Ocean Breeze Concert Piano with Chorus (Tempo 100)
+      5: 102,  // The Matrix Suite (Clubbed to Death & Spybreak Breakbeat)
       6: 114,  // Barista Bebop Lo-Fi
       7: 100,  // Confectionery Piano Romance with Chorus (Tempo 100)
       8: 134,  // Medieval Castle March
