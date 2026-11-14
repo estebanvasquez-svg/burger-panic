@@ -940,6 +940,504 @@ class SoundManager {
   }
 
   // =========================================================================
+  // REUSABLE 32-BAR CINEMATIC SUITE ENGINE (BLOCKBUSTER FILM SCORES)
+  // 5-Phase Architecture: Intro (0-3) -> Theme A (4-11) -> Section B (12-19)
+  //                       -> Grand Climax (20-27) -> Bridge/Outro (28-31)
+  // =========================================================================
+
+  playCinematicNote(inst, freq, time, dur, vel = 0.8) {
+    if (!freq) return;
+    switch (inst) {
+      case 'strings': return this.playMatrixStrings(freq, time, dur, vel);
+      case 'piano':   return this.playPianoNote(freq, time, dur, vel);
+      case 'flute':   return this.playFluteTone(freq, time, dur);
+      case 'bell':    return this.playBellPluck(freq, time, dur);
+      case 'brass':   return this.play16BitBrassStabs([freq, freq * 1.25, freq * 1.5], time, dur);
+      case 'lead':
+      default:        return this.play16BitLead(freq, time, dur);
+    }
+  }
+
+  playCinematicSuite(step, time, stepDur, cfg) {
+    const spb = cfg.stepsPerBar || 16;
+    const totalSteps = 32 * spb;
+    const s = step % totalSteps;
+    const bar = Math.floor(s / spb);
+    const bStep = s % spb;
+
+    const currChord = cfg.chords[bar % cfg.chords.length];
+    const root = cfg.bassRoots[bar % cfg.bassRoots.length];
+
+    // 1. CINEMATIC DRUMS
+    if (spb === 12) {
+      // 3/4 Waltz Drums (Bars 4..27)
+      if (bar >= 4 && bar < 28) {
+        if (bStep === 0 && (bar === 4 || bar === 12 || bar === 20)) this.play16BitCrash(time);
+        if (bStep === 0) this.play16BitKick(time);
+        if (bStep === 4 || bStep === 8) this.playRockHiHat(time, bStep === 4);
+        if (bar >= 20 && bStep === 8) this.play16BitSnare(time);
+      } else if (bar === 3 && bStep === 8) {
+        this.play16BitSnare(time);
+      }
+    } else {
+      // 4/4 Orchestral / Action Drums
+      if (bar >= 4 && bar < 28) {
+        if (bStep === 0 && (bar === 4 || bar === 12 || bar === 20 || bar === 24)) {
+          this.play16BitCrash(time);
+        }
+        const ds = cfg.drumStyle || 'epic';
+        if (ds === 'march' || ds === 'avengers') {
+          if (bStep === 0 || bStep === 8) this.playRockKick(time);
+          if (bStep === 4 || bStep === 12 || (bar >= 12 && (bStep === 14 || bStep === 15) && bar % 2 === 1)) {
+            this.playRockSnare(time);
+          }
+          this.playRockHiHat(time, bStep % 2 === 0);
+        } else if (ds === 'spy' || ds === 'jazz') {
+          if (bStep === 0 || bStep === 10) this.play16BitKick(time);
+          if (bStep === 4 || bStep === 12) this.play16BitSnare(time);
+          this.playRockHiHat(time, bStep % 2 === 1);
+        } else if (ds === 'pirate') {
+          if (bStep === 0 || bStep === 6 || bStep === 8 || bStep === 14) this.playRockKick(time);
+          if (bStep === 4 || bStep === 12) this.playRockSnare(time);
+          this.playRockHiHat(time, bStep % 3 === 0);
+        } else if (ds === 'tron') {
+          if (bStep % 4 === 0) this.playRockKick(time);
+          if (bStep === 4 || bStep === 12) this.playRockSnare(time);
+          this.playRockHiHat(time, bStep % 2 === 1);
+        } else if (ds === 'taiko' || ds === 'tribal') {
+          if (bStep === 0 || bStep === 3 || bStep === 6 || bStep === 10) this.playRockKick(time);
+          if (bStep === 8 || bStep === 12 || (bar >= 20 && bStep === 14)) this.playRockSnare(time);
+          this.play16BitHiHat(time, bStep % 2 === 0);
+        } else {
+          // 'epic' / 'frozen' / 'jurassic'
+          if (bStep === 0 || bStep === 8 || (bar >= 20 && bStep === 10)) this.playRockKick(time);
+          if (bStep === 4 || bStep === 12) this.playRockSnare(time);
+          this.playRockHiHat(time, bStep % 2 === 1);
+        }
+        if ((bar === 11 || bar === 19) && bStep >= 12) this.playRockSnare(time);
+      } else {
+        // Intro (0-3) & Bridge (28-31)
+        if (bar === 3 && (bStep === 12 || bStep === 14)) this.playRockSnare(time);
+        if (bar >= 28 && (bStep === 0 || bStep === 8)) this.play16BitKick(time);
+        if (bar >= 28) this.playRockHiHat(time, bStep % 4 === 2);
+      }
+    }
+
+    // 2. HARMONY & ARPEGGIOS
+    if (currChord) {
+      if (bar < 4 || bar >= 28) {
+        if (bStep === 0 || (spb === 16 && bStep === 8)) {
+          this.playPianoChord(currChord, time, stepDur * 7.0, 0.68);
+        }
+        if (cfg.sparkles && bStep % 2 === 0) {
+          const spNote = currChord[Math.floor(bStep / 2) % currChord.length] * 2;
+          this.playBellPluck(spNote, time, stepDur * 2.2);
+        }
+      } else if (bar >= 20 && bar < 28) {
+        if (bStep === 0 || (spb === 16 && bStep === 8)) {
+          this.playPianoChord(currChord, time, stepDur * 6.5, 0.85);
+        }
+      } else {
+        if (spb === 12) {
+          if (bStep === 4 || bStep === 8) this.playPianoChord(currChord, time, stepDur * 3.0, 0.60);
+        } else if (bStep % 2 === 0) {
+          const arpNote = currChord[Math.floor(bStep / 2) % currChord.length];
+          this.playPianoNote(arpNote, time, stepDur * 2.0, 0.48);
+        }
+      }
+    }
+
+    // 3. BASSLINE
+    if (root && bar >= 4 && bar < 28) {
+      const bs = cfg.bassStyle || 'pulse8';
+      if (bs === 'synth16') {
+        const oct = (bStep % 2 === 1) ? root * 2 : root;
+        this.playMatrixBass(oct, time, stepDur * 0.92, bar >= 12 && bar < 20);
+      } else if (bs === 'waltz') {
+        if (bStep === 0) this.play16BitBass(root, time, stepDur * 3.8);
+      } else if (bs === 'walking' && bStep % 4 === 0) {
+        const walkOffsets = [1, 1.2, 1.334, 1.5];
+        this.play16BitBass(root * walkOffsets[Math.floor(bStep / 4)], time, stepDur * 3.6);
+      } else if (bs === 'chromatic' && bStep % 2 === 0) {
+        const chrom = [1, 1, 1.059, 1.122, 1.059, 1, 1.5, 1.334];
+        this.playMatrixBass(root * chrom[Math.floor(bStep / 2)], time, stepDur * 1.8, bar >= 12 && bar < 20);
+      } else if (bs === 'gallop' && bStep % 2 === 0) {
+        this.playMatrixBass(bStep === 6 ? root * 1.5 : root, time, stepDur * 1.7, false);
+      } else if (bStep % 2 === 0) {
+        const note = (bStep === 4 || bStep === 12) ? root * 1.5 : root;
+        this.playMatrixBass(note, time, stepDur * 1.85, false);
+      }
+    }
+
+    // 4. OPTIONAL BRASS STABS (Section B & Bridge)
+    if (cfg.stabs && currChord && ((bar >= 12 && bar < 20 && (bStep === 2 || bStep === 6 || bStep === 9 || bStep === 13)) ||
+        (bar >= 28 && bar < 31 && (bStep === 0 || bStep === 8)))) {
+      this.play16BitBrassStabs(currChord.slice(0, 3).map(f => f * 1.5), time, stepDur * 2.4);
+    }
+
+    // 5. MELODY ACROSS ALL 5 PHASES
+    const melEntry = cfg.melody[s];
+    if (melEntry) {
+      const freq = Array.isArray(melEntry) ? melEntry[0] : melEntry;
+      const durMult = Array.isArray(melEntry) ? melEntry[1] : 3.2;
+      const dur = stepDur * durMult;
+
+      if (bar < 4 || bar >= 28) {
+        this.playCinematicNote(cfg.leadIntro || 'piano', freq, time, dur, 0.78);
+      } else if (bar < 12) {
+        this.playCinematicNote(cfg.leadA || 'strings', freq, time, dur, 0.85);
+      } else if (bar < 20) {
+        this.playCinematicNote(cfg.leadB || 'lead', freq, time, dur, 0.88);
+      } else {
+        this.playCinematicNote(cfg.leadClimax || 'strings', freq, time, dur * 1.15, 0.95);
+        this.playMatrixStrings(freq * 0.5, time, dur, 0.65);
+        this.playPianoNote(freq, time, dur * 0.9, 0.82);
+      }
+    }
+  }
+
+  getMovieSuite(stageNum) {
+    if (this._movieSuites && this._movieSuites[stageNum]) {
+      return this._movieSuites[stageNum];
+    }
+
+    // Shared helper to repeat an 8-bar progression cleanly into 32 bars with bridge variation
+    const expand32 = (barsA, barsB, barsBridge) => [
+      ...barsA.slice(0, 4),
+      ...barsA,
+      ...barsB,
+      ...barsA,
+      ...(barsBridge || barsA.slice(0, 4))
+    ];
+
+    const F = [174.61, 261.63, 349.23, 440.00], Bb = [174.61, 233.08, 293.66, 349.23];
+    const C = [196.00, 261.63, 329.63, 392.00], Dm = [146.83, 220.00, 293.66, 349.23];
+    const Gm = [196.00, 233.08, 293.66, 392.00], Em = [164.81, 246.94, 329.63, 392.00];
+    const Am = [220.00, 261.63, 329.63, 440.00], B7 = [246.94, 311.13, 369.99, 440.00];
+    const G = [196.00, 293.66, 392.00, 493.88], D = [146.83, 220.00, 293.66, 369.99];
+    const Fm = [174.61, 207.65, 261.63, 349.23], Db = [138.59, 207.65, 277.18, 349.23];
+    const Eb = [155.56, 233.08, 311.13, 392.00], Cm = [130.81, 196.00, 233.08, 311.13];
+    const Ab = [207.65, 261.63, 311.13, 415.30], A7 = [220.00, 277.18, 329.63, 392.00];
+    const C7 = [130.81, 196.00, 233.08, 329.63], G7 = [196.00, 246.94, 293.66, 349.23];
+    const E7 = [164.81, 207.65, 246.94, 293.66];
+
+    this._movieSuites = {
+      // STAGE 2: LA DESPENSA DE ESPECIAS -> INDIANA JONES (Raiders March & Marion's Theme)
+      2: {
+        drumStyle: 'march', bassStyle: 'pulse8', stabs: true,
+        leadIntro: 'flute', leadA: 'brass', leadB: 'strings', leadClimax: 'brass',
+        chords: expand32([F, Bb, C, F, Dm, Gm, C7, F], [Bb, C, Am, Dm, Gm, C7, F, C7], [Dm, Bb, Gm, C7]),
+        bassRoots: expand32([87.31, 116.54, 130.81, 87.31, 73.42, 98.00, 130.81, 87.31], [116.54, 130.81, 110.00, 73.42, 98.00, 130.81, 87.31, 130.81]),
+        melody: {
+          // Intro (0-3)
+          0: 349.23, 8: 440.00, 16: 392.00, 24: 349.23, 32: 293.66, 40: 349.23, 48: 392.00, 56: 523.25,
+          // Theme A: Raiders March (4-11)
+          64: 329.63, 68: 349.23, 70: 392.00, 72: [523.25, 5], 80: 293.66, 84: 329.63, 86: [349.23, 5],
+          96: 392.00, 100: 440.00, 102: 493.88, 104: [698.46, 5], 112: 440.00, 116: 493.88, 118: 523.25, 122: 587.33, 124: 659.25,
+          128: 329.63, 132: 349.23, 134: 392.00, 136: [523.25, 5], 144: 587.33, 148: 659.25, 150: [698.46, 5],
+          160: 392.00, 164: 392.00, 168: 659.25, 172: 587.33, 176: 523.25, 180: 440.00, 184: [349.23, 6],
+          // Section B: Marion's Lyrical Theme (12-19)
+          192: 466.16, 198: 523.25, 200: 587.33, 208: 659.25, 214: 587.33, 216: 523.25,
+          224: 440.00, 230: 523.25, 232: 698.46, 240: 659.25, 246: 587.33, 248: 523.25,
+          256: 466.16, 262: 587.33, 264: 698.46, 272: 783.99, 278: 698.46, 280: 659.25,
+          288: 587.33, 294: 523.25, 296: 440.00, 304: 523.25, 312: 587.33,
+          // Grand Climax (20-27)
+          320: 659.25, 324: 698.46, 326: 783.99, 328: [1046.50, 5], 336: 587.33, 340: 659.25, 342: [698.46, 5],
+          352: 783.99, 356: 880.00, 358: 987.77, 360: [1396.91, 5], 368: 880.00, 372: 987.77, 374: 1046.50, 378: 1174.66, 380: 1318.51,
+          384: 659.25, 388: 698.46, 390: 783.99, 392: [1046.50, 5], 400: 1174.66, 404: 1318.51, 406: [1396.91, 5],
+          416: 783.99, 420: 783.99, 424: 1318.51, 428: 1174.66, 432: 1046.50, 436: 880.00, 440: [698.46, 6],
+          // Outro (28-31)
+          448: 587.33, 456: 523.25, 464: 466.16, 472: 440.00, 480: 392.00, 488: 349.23, 496: 329.63, 504: 349.23
+        }
+      },
+
+      // STAGE 4: EL GRAN BISTRÓ GOURMET -> JAMES BOND 007 (Casino Royale / Skyfall)
+      4: {
+        drumStyle: 'spy', bassStyle: 'chromatic', stabs: true,
+        leadIntro: 'piano', leadA: 'brass', leadB: 'strings', leadClimax: 'brass',
+        chords: expand32([Em, Em, Am, B7, Em, C, Am, B7], [Am, Dm, G, C, Am, B7, Em, B7], [Em, C, Am, B7]),
+        bassRoots: expand32([82.41, 82.41, 110.00, 123.47, 82.41, 65.41, 110.00, 123.47], [110.00, 73.42, 98.00, 65.41, 110.00, 123.47, 82.41, 123.47]),
+        melody: {
+          0: 329.63, 8: 349.23, 16: 369.99, 24: 349.23, 32: 329.63, 40: 392.00, 48: 493.88, 56: 466.16,
+          // Theme A: Iconic 007 Motif (4-11)
+          64: 493.88, 68: 523.25, 70: 554.37, 72: 523.25, 76: [493.88, 4],
+          80: 493.88, 84: 523.25, 86: 554.37, 88: 523.25, 92: [493.88, 4],
+          96: 659.25, 100: [622.25, 4], 104: [587.33, 4], 108: 493.88, 112: 392.00, 116: 369.99, 120: [329.63, 6],
+          128: 493.88, 132: 523.25, 134: 554.37, 136: 523.25, 140: [493.88, 4],
+          144: 659.25, 148: 783.99, 152: 739.99, 156: 659.25, 160: 587.33, 164: 523.25, 168: 493.88, 176: 440.00, 184: 493.88,
+          // Section B: Skyfall Dramatic Strings (12-19)
+          192: 440.00, 198: 523.25, 200: 659.25, 208: 587.33, 214: 523.25, 216: 493.88,
+          224: 392.00, 230: 493.88, 232: 587.33, 240: 523.25, 248: 440.00,
+          256: 523.25, 264: 659.25, 272: 783.99, 280: 739.99, 288: 659.25, 296: 587.33, 304: 493.88,
+          // Grand Climax (20-27)
+          320: 987.77, 324: 1046.50, 326: 1108.73, 328: 1046.50, 332: [987.77, 4],
+          336: 987.77, 340: 1046.50, 342: 1108.73, 344: 1046.50, 348: [987.77, 4],
+          352: 1318.51, 356: [1244.51, 4], 360: [1174.66, 4], 364: 987.77, 368: 783.99, 372: 739.99, 376: [659.25, 6],
+          384: 659.25, 392: 783.99, 400: 987.77, 408: 1174.66, 416: 1318.51, 424: 1174.66, 432: 987.77, 440: 783.99,
+          // Outro (28-31)
+          448: 659.25, 456: 587.33, 464: 523.25, 472: 493.88, 480: 440.00, 488: 392.00, 496: 369.99, 504: 329.63
+        }
+      },
+
+      // STAGE 6: LA ESTACIÓN DE CAFÉ & BARISTA -> LA LA LAND (City of Stars & Jazz Suite)
+      6: {
+        drumStyle: 'jazz', bassStyle: 'walking', stabs: false,
+        leadIntro: 'piano', leadA: 'flute', leadB: 'piano', leadClimax: 'strings',
+        chords: expand32([Gm, C7, F, Dm, Bb, C7, Dm, A7], [Bb, C7, Am, Dm, Gm, C7, F, A7], [Dm, Gm, C7, A7]),
+        bassRoots: expand32([98.00, 130.81, 87.31, 73.42, 116.54, 130.81, 73.42, 110.00], [116.54, 130.81, 110.00, 73.42, 98.00, 130.81, 87.31, 110.00]),
+        melody: {
+          0: 293.66, 4: 329.63, 8: 349.23, 12: 440.00, 16: 392.00, 24: 349.23, 32: 329.63, 40: 293.66, 48: 440.00, 56: 392.00,
+          // Theme A: City of Stars (4-11)
+          64: 293.66, 68: 329.63, 70: 349.23, 72: [440.00, 4], 80: 392.00, 84: 349.23, 88: [329.63, 4],
+          96: 293.66, 100: 329.63, 102: 349.23, 104: [523.25, 4], 112: 440.00, 116: 392.00, 120: [349.23, 4],
+          128: 466.16, 132: 523.25, 136: 587.33, 144: 523.25, 148: 466.16, 152: 440.00,
+          160: 392.00, 164: 440.00, 168: 466.16, 176: 440.00, 180: 392.00, 184: [349.23, 5],
+          // Section B: Romantic Jazz Bridge (12-19)
+          192: 587.33, 198: 659.25, 200: 698.46, 208: 783.99, 216: 698.46,
+          224: 659.25, 232: 587.33, 240: 523.25, 248: 440.00,
+          256: 466.16, 264: 523.25, 272: 587.33, 280: 698.46, 288: 659.25, 296: 587.33, 304: 523.25,
+          // Grand Climax (20-27)
+          320: 587.33, 324: 659.25, 326: 698.46, 328: [880.00, 5], 336: 783.99, 340: 698.46, 344: [659.25, 4],
+          352: 587.33, 356: 659.25, 358: 698.46, 360: [1046.50, 5], 368: 880.00, 372: 783.99, 376: [698.46, 4],
+          384: 932.33, 392: 1046.50, 400: 880.00, 408: 783.99, 416: 698.46, 424: 659.25, 432: 587.33, 440: 440.00,
+          // Outro (28-31)
+          448: 349.23, 456: 392.00, 464: 440.00, 472: 392.00, 480: 349.23, 488: 329.63, 496: 293.66
+        }
+      },
+
+      // STAGE 8: EL ASADOR DEL CASTILLO -> EL SEÑOR DE LOS ANILLOS (Rohan & Gondor)
+      8: {
+        drumStyle: 'march', bassStyle: 'pulse8', stabs: true,
+        leadIntro: 'flute', leadA: 'strings', leadB: 'brass', leadClimax: 'brass',
+        chords: expand32([Dm, C, Bb, A7, Dm, F, C, Dm], [Bb, F, C, Dm, Gm, Dm, A7, Dm], [Dm, Bb, Gm, A7]),
+        bassRoots: expand32([73.42, 65.41, 116.54, 110.00, 73.42, 87.31, 65.41, 73.42], [116.54, 87.31, 65.41, 73.42, 98.00, 73.42, 110.00, 73.42]),
+        melody: {
+          0: 293.66, 8: 329.63, 16: 349.23, 24: 392.00, 32: 440.00, 40: 392.00, 48: 349.23, 56: 329.63,
+          // Theme A: Noble Rohan (4-11)
+          64: 293.66, 68: 329.63, 72: 349.23, 76: 392.00, 80: [440.00, 6], 88: 392.00, 92: 349.23,
+          96: 329.63, 100: 349.23, 104: 392.00, 112: [440.00, 5], 120: 523.25, 124: 440.00,
+          128: 587.33, 134: 523.25, 136: 440.00, 144: 392.00, 152: 349.23, 160: 329.63, 168: 293.66, 176: 329.63, 184: 277.18,
+          // Section B: Fellowship Brass Battle (12-19)
+          192: 466.16, 198: 587.33, 200: 698.46, 208: 659.25, 216: 587.33, 224: 523.25, 232: 587.33, 240: 659.25, 248: 587.33,
+          256: 783.99, 264: 698.46, 272: 587.33, 280: 523.25, 288: 440.00, 296: 523.25, 304: 587.33, 312: 659.25,
+          // Grand Climax (20-27)
+          320: 587.33, 324: 659.25, 328: 698.46, 332: 783.99, 336: [880.00, 6], 344: 783.99, 348: 698.46,
+          352: 659.25, 356: 698.46, 360: 783.99, 368: [880.00, 5], 376: 1046.50, 380: 880.00,
+          384: 1174.66, 392: 1046.50, 400: 880.00, 408: 783.99, 416: 698.46, 424: 659.25, 432: 587.33,
+          // Outro (28-31)
+          448: 440.00, 456: 392.00, 464: 349.23, 472: 329.63, 480: 293.66, 496: 293.66
+        }
+      },
+
+      // STAGE 9: EL HORNO DEL DRAGÓN -> CÓMO ENTRENAR A TU DRAGÓN ("Test Drive")
+      9: {
+        drumStyle: 'epic', bassStyle: 'pulse8', stabs: true,
+        leadIntro: 'flute', leadA: 'flute', leadB: 'strings', leadClimax: 'strings',
+        chords: expand32([Am, F, C, G, Am, F, Dm, G], [F, G, Am, C, F, G, C, G], [Am, F, Dm, E7]),
+        bassRoots: expand32([110.00, 87.31, 130.81, 98.00, 110.00, 87.31, 73.42, 98.00], [87.31, 98.00, 110.00, 130.81, 87.31, 98.00, 130.81, 98.00]),
+        melody: {
+          0: 440.00, 4: 523.25, 8: 659.25, 16: 587.33, 24: 523.25, 32: 440.00, 40: 523.25, 48: 392.00,
+          // Theme A: Flight Ostinato (4-11)
+          64: 523.25, 68: 587.33, 72: 659.25, 76: 783.99, 80: [880.00, 4], 88: 783.99, 92: 659.25,
+          96: 523.25, 100: 587.33, 104: 659.25, 108: 783.99, 112: [1046.50, 5], 120: 987.77, 124: 783.99,
+          128: 880.00, 134: 783.99, 136: 659.25, 144: 587.33, 152: 523.25, 160: 587.33, 168: 659.25, 176: 783.99,
+          // Section B: Soaring Over Clouds (12-19)
+          192: 698.46, 198: 783.99, 200: 880.00, 208: 987.77, 216: 1046.50,
+          224: 987.77, 232: 880.00, 240: 783.99, 248: 659.25,
+          256: 698.46, 264: 880.00, 272: 1046.50, 280: 1174.66, 288: 1046.50, 296: 987.77, 304: 783.99,
+          // Grand Climax: Test Drive Anthem (20-27)
+          320: 523.25, 324: 587.33, 328: 659.25, 332: 783.99, 336: [1046.50, 6], 344: 987.77, 348: 880.00,
+          352: 783.99, 356: 880.00, 360: 1046.50, 368: [1174.66, 5], 376: 1046.50, 380: 987.77,
+          384: 880.00, 392: 783.99, 400: 698.46, 408: 659.25, 416: 587.33, 424: 659.25, 432: 783.99, 440: 1046.50,
+          // Outro (28-31)
+          448: 880.00, 456: 783.99, 464: 698.46, 472: 659.25, 480: 587.33, 488: 523.25, 496: 440.00
+        }
+      },
+
+      // STAGE 10: LA COCINA DE ALTA MAR -> PIRATAS DEL CARIBE ("He's a Pirate")
+      10: {
+        drumStyle: 'pirate', bassStyle: 'gallop', stabs: true,
+        leadIntro: 'strings', leadA: 'strings', leadB: 'brass', leadClimax: 'brass',
+        chords: expand32([Dm, Bb, C, Dm, Bb, F, C, Dm], [Gm, Dm, Bb, F, Gm, Dm, A7, Dm], [Dm, Bb, Gm, A7]),
+        bassRoots: expand32([73.42, 116.54, 130.81, 73.42, 116.54, 87.31, 130.81, 73.42], [98.00, 73.42, 116.54, 87.31, 98.00, 73.42, 110.00, 73.42]),
+        melody: {
+          0: 220.00, 4: 261.63, 8: 293.66, 16: 329.63, 24: 349.23, 32: 392.00, 40: 329.63, 48: 293.66, 56: 261.63,
+          // Theme A: He's a Pirate Motif (4-11)
+          64: 220.00, 66: 261.63, 68: 293.66, 72: 293.66, 76: 293.66, 78: 329.63,
+          80: 349.23, 84: 349.23, 88: 349.23, 92: 392.00,
+          96: 329.63, 100: 329.63, 104: 293.66, 108: 261.63, 112: 261.63, 116: [293.66, 4],
+          128: 220.00, 130: 261.63, 132: 293.66, 136: 293.66, 140: 293.66, 142: 349.23,
+          144: 392.00, 148: 392.00, 152: 392.00, 156: 440.00,
+          160: 466.16, 164: 466.16, 168: 440.00, 172: 392.00, 176: 440.00, 180: [293.66, 4],
+          // Section B: High Seas Adventure (12-19)
+          192: 587.33, 196: 659.25, 200: 698.46, 208: 698.46, 212: 783.99, 216: 659.25,
+          224: 587.33, 228: 523.25, 232: 587.33, 240: 659.25, 248: 698.46,
+          256: 783.99, 264: 880.00, 272: 932.33, 280: 880.00, 288: 783.99, 296: 698.46, 304: 659.25, 312: 554.37,
+          // Grand Climax (20-27)
+          320: 440.00, 322: 523.25, 324: 587.33, 328: 587.33, 332: 587.33, 334: 659.25,
+          336: 698.46, 340: 698.46, 344: 698.46, 348: 783.99,
+          352: 659.25, 356: 659.25, 360: 587.33, 364: 523.25, 368: 523.25, 372: [587.33, 4],
+          384: 698.46, 388: 783.99, 392: 880.00, 400: 1046.50, 408: 932.33, 416: 880.00, 424: 783.99, 432: 698.46, 440: 587.33,
+          // Outro (28-31)
+          448: 587.33, 456: 523.25, 464: 466.16, 472: 440.00, 480: 392.00, 488: 349.23, 496: 329.63, 504: 293.66
+        }
+      },
+
+      // STAGE 11: LA HELADERÍA BAJO CERO -> FROZEN ("Let It Go")
+      11: {
+        drumStyle: 'frozen', bassStyle: 'pulse8', stabs: false, sparkles: true,
+        leadIntro: 'bell', leadA: 'piano', leadB: 'strings', leadClimax: 'strings',
+        chords: expand32([Fm, Db, Eb, Cm, Fm, Db, Eb, Cm], [Ab, Eb, Fm, Db, Ab, Eb, Fm, Db], [Fm, Db, Eb, Ab]),
+        bassRoots: expand32([87.31, 69.30, 77.78, 130.81, 87.31, 69.30, 77.78, 130.81], [103.83, 77.78, 87.31, 69.30, 103.83, 77.78, 87.31, 69.30]),
+        melody: {
+          // Intro: Crystalline Ice Bells (0-3)
+          0: 698.46, 6: 622.25, 8: 523.25, 16: 554.37, 24: 622.25, 32: 698.46, 40: 830.61, 48: 783.99,
+          // Theme A: "The snow glows white..." (4-11)
+          64: 349.23, 68: 392.00, 72: [415.30, 4], 80: 311.13, 84: 311.13, 88: [466.16, 4],
+          96: 415.30, 100: 349.23, 104: 349.23, 108: 349.23, 112: 349.23, 116: 392.00, 120: 415.30,
+          128: 523.25, 134: 466.16, 136: 415.30, 144: 392.00, 148: 415.30, 152: 466.16,
+          160: 523.25, 166: 554.37, 168: 622.25, 176: 698.46, 184: 622.25,
+          // Section B: Pre-Chorus & "Let It Go" Hook (12-19)
+          192: 698.46, 196: 783.99, 200: [830.61, 5], 208: 622.25, 212: 622.25, 216: [932.33, 5],
+          224: 830.61, 228: 698.46, 232: 698.46, 240: 783.99, 248: 830.61,
+          256: 830.61, 260: 932.33, 264: [1046.50, 5], 272: 932.33, 276: 830.61, 280: 783.99,
+          288: 698.46, 294: 622.25, 296: 554.37, 304: 622.25, 312: 698.46,
+          // Grand Climax: Soaring Ice Palace (20-27)
+          320: 698.46, 324: 783.99, 328: [830.61, 5], 336: 622.25, 340: 1244.51, 344: [1046.50, 5],
+          352: 932.33, 356: 830.61, 360: 830.61, 368: 932.33, 376: 1046.50,
+          384: 1046.50, 390: 932.33, 392: 830.61, 400: 783.99, 408: 830.61, 416: 932.33, 424: 830.61, 432: 698.46, 440: 622.25,
+          // Outro: Ice Crystals fading (28-31)
+          448: 554.37, 456: 622.25, 464: 698.46, 472: 830.61, 480: 783.99, 488: 698.46, 496: 622.25
+        }
+      },
+
+      // STAGE 12: LA PANADERÍA CRUJIENTE -> RATATOUILLE ("Le Festin" Waltz 3/4)
+      12: {
+        stepsPerBar: 12, drumStyle: 'waltz', bassStyle: 'waltz', stabs: false,
+        leadIntro: 'piano', leadA: 'flute', leadB: 'strings', leadClimax: 'strings',
+        chords: expand32([Eb, Cm, Ab, Bb, Eb, Gm, Fm, Bb], [Ab, Bb, Gm, Cm, Fm, Bb, Eb, Bb], [Eb, Cm, Ab, Bb]),
+        bassRoots: expand32([77.78, 130.81, 103.83, 116.54, 77.78, 98.00, 87.31, 116.54], [103.83, 116.54, 98.00, 130.81, 87.31, 116.54, 77.78, 116.54]),
+        melody: {
+          // 12 steps per bar -> 32 bars = 384 steps!
+          0: 392.00, 4: 466.16, 8: 622.25, 12: 587.33, 16: 523.25, 20: 466.16, 24: 415.30, 32: 392.00, 36: 349.23, 44: 466.16,
+          // Theme A: Le Festin Parisian Waltz (bars 4-11 -> steps 48..143)
+          48: 392.00, 52: 415.30, 56: 466.16, 60: [622.25, 4], 68: 587.33, 72: 523.25, 76: 466.16, 80: 415.30, 84: [392.00, 4],
+          96: 466.16, 100: 523.25, 104: 587.33, 108: [698.46, 4], 116: 622.25, 120: 587.33, 124: 523.25, 128: 466.16, 132: [415.30, 4],
+          // Section B (bars 12-19 -> steps 144..239)
+          144: 622.25, 148: 698.46, 152: 830.61, 156: [783.99, 4], 164: 698.46, 168: 622.25, 172: 587.33, 176: 523.25, 180: [466.16, 4],
+          192: 415.30, 196: 466.16, 200: 523.25, 204: [587.33, 4], 212: 622.25, 216: [698.46, 4], 228: 587.33, 232: 466.16,
+          // Grand Climax (bars 20-27 -> steps 240..335)
+          240: 783.99, 244: 830.61, 248: 932.33, 252: [1244.51, 5], 260: 1174.66, 264: 1046.50, 268: 932.33, 272: 830.61, 276: [783.99, 5],
+          288: 932.33, 292: 1046.50, 296: 1174.66, 300: [1396.91, 5], 308: 1244.51, 312: 1174.66, 316: 1046.50, 320: 932.33, 324: [783.99, 5],
+          // Outro (bars 28-31 -> steps 336..383)
+          336: 622.25, 344: 587.33, 348: 523.25, 356: 466.16, 360: 415.30, 368: 392.00, 372: 349.23
+        }
+      },
+
+      // STAGE 13: EL WOK DEL PANDA GOURMET -> KUNG FU PANDA ("Oogway Ascends" & "Hero")
+      13: {
+        drumStyle: 'taiko', bassStyle: 'pulse8', stabs: true, sparkles: true,
+        leadIntro: 'flute', leadA: 'flute', leadB: 'brass', leadClimax: 'strings',
+        chords: expand32([Cm, Ab, Bb, Eb, Fm, Cm, G7, Cm], [Ab, Bb, Cm, Eb, Fm, Cm, G7, Cm], [Cm, Ab, Fm, G7]),
+        bassRoots: expand32([65.41, 103.83, 116.54, 77.78, 87.31, 65.41, 98.00, 65.41], [103.83, 116.54, 65.41, 77.78, 87.31, 65.41, 98.00, 65.41]),
+        melody: {
+          0: 392.00, 8: 311.13, 16: 349.23, 24: 392.00, 32: 466.16, 40: 523.25, 48: 466.16, 56: 392.00,
+          // Theme A: Oogway Ascends Pentatonic (4-11)
+          64: 392.00, 68: 311.13, 72: 349.23, 76: 392.00, 80: [466.16, 5], 88: 523.25, 92: 466.16,
+          96: 392.00, 100: 349.23, 104: 311.13, 112: [261.63, 5], 120: 311.13, 124: 349.23,
+          128: 392.00, 136: 466.16, 144: 523.25, 152: 622.25, 160: 523.25, 168: 466.16, 176: 392.00, 184: 349.23,
+          // Section B: Dragon Warrior Taiko Battle (12-19)
+          192: 523.25, 196: 622.25, 200: 698.46, 208: 783.99, 216: 698.46, 224: 622.25, 232: 523.25, 240: 466.16, 248: 523.25,
+          256: 698.46, 264: 783.99, 272: 932.33, 280: 783.99, 288: 698.46, 296: 622.25, 304: 523.25,
+          // Grand Climax (20-27)
+          320: 783.99, 324: 622.25, 328: 698.46, 332: 783.99, 336: [932.33, 5], 344: 1046.50, 348: 932.33,
+          352: 783.99, 356: 698.46, 360: 622.25, 368: [523.25, 5], 376: 622.25, 380: 698.46,
+          384: 783.99, 392: 932.33, 400: 1046.50, 408: 1244.51, 416: 1046.50, 424: 932.33, 432: 783.99,
+          // Outro (28-31)
+          448: 622.25, 456: 523.25, 464: 466.16, 472: 392.00, 480: 349.23, 488: 311.13, 496: 261.63
+        }
+      },
+
+      // STAGE 14: EL COMEDOR CÓSMICO -> TRON: LEGACY ("Derezzed" & "The Son of Flynn" - Daft Punk)
+      14: {
+        drumStyle: 'tron', bassStyle: 'synth16', stabs: false, sparkles: true,
+        leadIntro: 'bell', leadA: 'lead', leadB: 'lead', leadClimax: 'strings',
+        chords: expand32([Am, F, C, G, Dm, F, E7, Am], [F, G, Am, C, Dm, F, E7, Am], [Am, F, Dm, E7]),
+        bassRoots: expand32([110.00, 87.31, 130.81, 98.00, 73.42, 87.31, 82.41, 110.00], [87.31, 98.00, 110.00, 130.81, 73.42, 87.31, 82.41, 110.00]),
+        melody: {
+          0: 440.00, 4: 523.25, 8: 659.25, 12: 880.00, 16: 698.46, 20: 523.25, 24: 440.00, 32: 523.25, 40: 659.25, 48: 783.99,
+          // Theme A: Derezzed Grid Pulse (4-11)
+          64: 440.00, 66: 523.25, 68: 659.25, 70: 880.00, 72: 783.99, 74: 659.25, 76: 587.33, 78: 523.25,
+          80: 440.00, 84: 698.46, 88: 659.25, 92: 523.25, 96: 523.25, 100: 783.99, 104: 659.25, 108: 587.33,
+          112: 493.88, 116: 587.33, 120: 783.99, 128: 587.33, 132: 698.46, 136: 880.00, 144: 698.46, 152: 659.25, 160: 659.25, 168: 587.33, 176: 523.25, 184: 440.00,
+          // Section B: Light Cycle Chase (12-19)
+          192: 698.46, 196: 880.00, 200: 1046.50, 208: 987.77, 212: 783.99, 216: 659.25,
+          224: 880.00, 228: 987.77, 232: 1046.50, 240: 783.99, 248: 659.25,
+          256: 587.33, 260: 698.46, 264: 880.00, 272: 1046.50, 280: 987.77, 288: 830.61, 296: 783.99, 304: 659.25,
+          // Grand Climax: Son of Flynn Orchestral Synth (20-27)
+          320: 880.00, 328: 1046.50, 336: 1318.51, 344: 1174.66, 352: 1046.50, 360: 987.77, 368: 880.00, 376: 783.99,
+          384: 698.46, 392: 880.00, 400: 1046.50, 408: 1174.66, 416: 1318.51, 424: 1174.66, 432: 1046.50, 440: 880.00,
+          // Outro (28-31)
+          448: 659.25, 456: 587.33, 464: 523.25, 472: 440.00, 480: 523.25, 488: 440.00, 496: 329.63
+        }
+      },
+
+      // STAGE 15: EL MESÓN JURÁSICO -> JURASSIC PARK ("Theme from Jurassic Park" - John Williams)
+      15: {
+        drumStyle: 'tribal', bassStyle: 'pulse8', stabs: false, sparkles: true,
+        leadIntro: 'piano', leadA: 'brass', leadB: 'flute', leadClimax: 'strings',
+        chords: expand32([Bb, Eb, Bb, F, Gm, Eb, Cm, F], [Eb, F, Bb, Gm, Cm, F, Bb, F], [Bb, Eb, Cm, F]),
+        bassRoots: expand32([116.54, 77.78, 116.54, 87.31, 98.00, 77.78, 65.41, 87.31], [77.78, 87.31, 116.54, 98.00, 65.41, 87.31, 116.54, 87.31]),
+        melody: {
+          0: 466.16, 4: 440.00, 8: [466.16, 6], 16: 349.23, 24: 311.13, 32: 466.16, 36: 440.00, 40: [466.16, 6], 48: 349.23, 56: 311.13,
+          // Theme A: Majestic Isla Nublar Motif (4-11)
+          64: 466.16, 68: 440.00, 72: [466.16, 5], 80: 349.23, 88: 311.13,
+          96: 466.16, 100: 440.00, 104: [466.16, 5], 112: 349.23, 120: 311.13,
+          128: 466.16, 132: 440.00, 136: 440.00, 140: 466.16, 144: [523.25, 5], 152: 523.25, 156: 587.33,
+          160: [622.25, 5], 168: 587.33, 172: 523.25, 176: 466.16, 184: 440.00,
+          // Section B: Wonder of the Dinosaurs (12-19)
+          192: 622.25, 198: 587.33, 200: 523.25, 208: 466.16, 216: 440.00,
+          224: 587.33, 232: 523.25, 240: 466.16, 248: 392.00,
+          256: 523.25, 264: 587.33, 272: 622.25, 280: 698.46, 288: 783.99, 296: 698.46, 304: 622.25, 312: 523.25,
+          // Grand Climax: John Williams Crescendo (20-27)
+          320: 932.33, 324: 880.00, 328: [932.33, 5], 336: 698.46, 344: 622.25,
+          352: 932.33, 356: 880.00, 360: [932.33, 5], 368: 698.46, 376: 622.25,
+          384: 932.33, 388: 880.00, 392: 880.00, 396: 932.33, 400: [1046.50, 5], 408: 1046.50, 412: 1174.66,
+          416: [1244.51, 5], 424: 1174.66, 428: 1046.50, 432: 932.33, 440: 880.00,
+          // Outro (28-31)
+          448: 698.46, 456: 622.25, 464: 587.33, 472: 523.25, 480: 466.16, 496: 466.16
+        }
+      },
+
+      // STAGE 16: EL BANQUETE IMPERIAL -> THE AVENGERS ("Main Theme / Portals" - Alan Silvestri)
+      16: {
+        drumStyle: 'avengers', bassStyle: 'pulse8', stabs: true,
+        leadIntro: 'brass', leadA: 'brass', leadB: 'strings', leadClimax: 'brass',
+        chords: expand32([Em, C, G, D, Am, Em, C, B7], [C, D, Em, G, Am, Em, C, B7], [Em, C, Am, B7]),
+        bassRoots: expand32([82.41, 65.41, 98.00, 73.42, 110.00, 82.41, 65.41, 123.47], [65.41, 73.42, 82.41, 98.00, 110.00, 82.41, 65.41, 123.47]),
+        melody: {
+          0: 329.63, 16: 392.00, 24: 440.00, 32: 493.88, 48: 440.00, 56: 369.99,
+          // Theme A: Avengers Assemble (4-11)
+          64: 329.63, 68: 329.63, 72: 329.63, 76: [493.88, 5], 84: 440.00, 88: 392.00, 92: 369.99,
+          96: [329.63, 6], 104: 392.00, 108: 440.00, 112: [493.88, 5], 120: 587.33, 124: 523.25,
+          128: 493.88, 134: 440.00, 136: 392.00, 144: 329.63, 152: 392.00, 160: 440.00, 168: 493.88, 176: 523.25, 184: 493.88,
+          // Section B: Portals Rising (12-19)
+          192: 523.25, 200: 587.33, 208: 659.25, 216: 783.99, 224: 739.99, 232: 659.25, 240: 587.33, 248: 493.88,
+          256: 440.00, 264: 523.25, 272: 659.25, 280: 783.99, 288: 739.99, 296: 659.25, 304: 622.25,
+          // Grand Climax: Finale Heroic Brass (20-27)
+          320: 659.25, 324: 659.25, 328: 659.25, 332: [987.77, 5], 340: 880.00, 344: 783.99, 348: 739.99,
+          352: [659.25, 6], 360: 783.99, 364: 880.00, 368: [987.77, 5], 376: 1174.66, 380: 1046.50,
+          384: 987.77, 392: 1174.66, 400: 1318.51, 408: 1174.66, 416: 987.77, 424: 880.00, 432: 783.99, 440: 739.99,
+          // Outro (28-31)
+          448: 659.25, 456: 587.33, 464: 523.25, 472: 493.88, 480: 440.00, 488: 392.00, 496: 329.63
+        }
+      }
+    };
+
+    return this._movieSuites[stageNum];
+  }
+
+  // =========================================================================
   // GENERAL 16-BIT MULTI-GENRE INSTRUMENT SUITE (STAGES 1, 2, 4-16)
   // Full-body, high-impact arcade instruments
   // =========================================================================
@@ -1408,81 +1906,14 @@ class SoundManager {
     }
   }
 
-  // STAGE 2: LA DESPENSA DE ESPECIAS (Spicy Salsa Montuno - Full Latin Ensemble)
+  // STAGE 2: LA DESPENSA DE ESPECIAS -> INDIANA JONES SUITE (32 Bars)
   scheduleStage2Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    const bar = Math.floor(s / 16);
-
-    // 1. Continuous Latin Percussion (Clave + Timbale + Shaker)
-    if (bStep === 0 || bStep === 8 || bStep === 14) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 10 || bStep === 12) this.play16BitSnare(time);
-    this.play16BitHiHat(time, bStep % 2 === 1);
-
-    // 2. Montuno Piano & Brass Stabs (Dm, Gm, A7)
-    const chords = [
-      [293.66, 349.23, 440.0],
-      [293.66, 349.23, 440.0],
-      [392.0, 466.16, 587.33],
-      [440.0, 554.37, 659.25]
-    ];
-    const currChord = chords[bar];
-    if (bStep === 0 || bStep === 3 || bStep === 6 || bStep === 8 || bStep === 11 || bStep === 14) {
-      this.play16BitBrassStabs(currChord, time, stepDur * 1.8);
-    }
-
-    // 3. Continuous Tumbao Bassline (Syncopated Afro-Cuban drive)
-    const roots = [73.42, 73.42, 98.0, 110.0];
-    const r = roots[bar];
-    if (bStep === 0 || bStep === 6 || bStep === 8 || bStep === 14) {
-      this.play16BitBass(r * (bStep === 6 ? 2 : 1), time, stepDur * 2.8);
-    }
-
-    // 4. Trumpet Solo Lead
-    const trumpet = [
-      587.33, 0, 587.33, 698.46, 0, 783.99, 698.46, 587.33, 0, 523.25, 587.33, 0, 440.0, 0, 523.25, 0,
-      587.33, 0, 587.33, 698.46, 0, 783.99, 880.0, 0, 783.99, 698.46, 587.33, 0, 554.37, 0, 587.33, 0,
-      698.46, 0, 698.46, 783.99, 0, 880.0, 783.99, 698.46, 0, 587.33, 698.46, 0, 523.25, 0, 587.33, 0,
-      880.0, 0, 783.99, 698.46, 587.33, 0, 554.37, 0, 440.0, 0, 493.88, 554.37, 587.33, 0, 0, 0
-    ];
-    if (trumpet[s] && trumpet[s] > 0) {
-      this.play16BitLead(trumpet[s], time, stepDur * 2.2);
-    }
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(2));
   }
 
-  // STAGE 4: EL GRAN BISTRÓ GOURMET (French Swing & Ragtime)
+  // STAGE 4: EL GRAN BISTRÓ GOURMET -> JAMES BOND 007 SUITE (32 Bars)
   scheduleStage4Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    const bar = Math.floor(s / 16);
-
-    // Swing Drums
-    if (bStep === 0 || bStep === 8) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 12) this.play16BitSnare(time);
-    this.play16BitHiHat(time, bStep % 2 === 1);
-
-    // Stride Piano Chords on Beats 2 & 4
-    if (bStep === 4 || bStep === 12) {
-      this.play16BitBrassStabs([349.23, 440.0, 523.25], time, stepDur * 2.4);
-    }
-
-    // Continuous Walking Bass on EVERY Quarter Note (steps 0, 4, 8, 12)
-    const walk = [87.31, 110.0, 130.81, 146.83, 174.61, 146.83, 130.81, 110.0];
-    if (bStep % 4 === 0) {
-      const idx = (bar * 4 + Math.floor(bStep / 4)) % walk.length;
-      this.play16BitBass(walk[idx], time, stepDur * 3.6);
-    }
-
-    // Clarinet Lead Melody
-    const bistroMelody = [
-      523.25, 0, 587.33, 659.25, 0, 698.46, 0, 783.99, 0, 698.46, 659.25, 587.33, 523.25, 0, 587.33, 0,
-      659.25, 0, 698.46, 783.99, 0, 880.0, 0, 1046.5, 0, 880.0, 783.99, 698.46, 659.25, 0, 587.33, 0,
-      523.25, 0, 587.33, 659.25, 0, 698.46, 0, 783.99, 0, 880.0, 783.99, 698.46, 659.25, 0, 587.33, 0,
-      523.25, 0, 440.0, 493.88, 523.25, 0, 587.33, 0, 659.25, 0, 587.33, 0, 523.25, 0, 0, 0
-    ];
-    if (bistroMelody[s] && bistroMelody[s] > 0) {
-      this.playFluteTone(bistroMelody[s], time, stepDur * 2.2);
-    }
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(4));
   }
 
   // STAGE 5: LA MARISQUERÍA DEL PULPO - "THE MATRIX SUITE" (Clubbed to Death & Spybreak!)
@@ -1738,36 +2169,9 @@ class SoundManager {
     }
   }
 
-  // STAGE 6: LA ESTACIÓN DE CAFÉ & BARISTA (Smooth Bebop / Lo-Fi Coffee Jazz)
+  // STAGE 6: LA ESTACIÓN DE CAFÉ & BARISTA -> LA LA LAND JAZZ SUITE (32 Bars)
   scheduleStage6Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    const bar = Math.floor(s / 16);
-    // Relaxed Hip-Hop / Jazz Drums
-    if (bStep === 0 || bStep === 10) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 12) this.play16BitSnare(time);
-    this.play16BitHiHat(time, bStep % 2 === 0);
-
-    // Lush 7th Chords
-    if (bStep === 0 || bStep === 8) {
-      const chords = [
-        [233.08, 293.66, 349.23, 440.0],
-        [196.0, 246.94, 293.66, 369.99],
-        [220.0, 261.63, 329.63, 392.0],
-        [174.61, 220.0, 261.63, 329.63]
-      ];
-      this.play16BitBrassStabs(chords[bar], time, stepDur * 4.0);
-    }
-
-    // Upright Acoustic Bass on every 8th note
-    const coffeeBass = [58.27, 87.31, 116.54, 87.31, 49.0, 73.42, 98.0, 73.42];
-    if (bStep % 2 === 0) {
-      this.play16BitBass(coffeeBass[Math.floor(bStep / 2)], time, stepDur * 1.9);
-    }
-
-    // Mellow Vibraphone Plucks
-    const vibe = [0, 466.16, 523.25, 0, 587.33, 0, 698.46, 0, 587.33, 0, 523.25, 466.16, 523.25, 0, 0, 0];
-    if (vibe[bStep]) this.playBellPluck(vibe[bStep], time, stepDur * 2.5);
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(6));
   }
 
   // STAGE 7: LA PASTELERÍA FELINA (Sweet Confectionery Piano Romance with Chorus - Tempo 100)
@@ -1862,192 +2266,67 @@ class SoundManager {
     }
   }
 
-  // STAGE 8: EL ASADOR DEL CASTILLO (Medieval Battle March)
+  // STAGE 8: EL ASADOR DEL CASTILLO -> EL SEÑOR DE LOS ANILLOS SUITE (32 Bars)
   scheduleStage8Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    // Battle Snare Cadence & Kettle Drums
-    if (bStep % 4 === 0 || bStep === 14) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 10 || bStep === 12 || bStep === 14) this.play16BitSnare(time);
-    this.play16BitHiHat(time, bStep % 2 === 0);
-
-    // Fortress Deep Bass on every quarter note
-    if (bStep % 4 === 0) this.play16BitBass(73.42, time, stepDur * 3.8);
-
-    // Heraldic Dorian Horn Fanfare
-    const fanfare = [587.33, 0, 587.33, 0, 880.0, 0, 783.99, 0, 698.46, 0, 659.25, 0, 587.33, 0, 0, 0];
-    if (fanfare[bStep]) this.play16BitBrassStabs([fanfare[bStep], fanfare[bStep] * 1.5], time, stepDur * 2.2);
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(8));
   }
 
-  // STAGE 9: LA FORJA DEL DRAGÓN (Industrial Heavy Metal)
+  // STAGE 9: EL HORNO DEL DRAGÓN -> CÓMO ENTRENAR A TU DRAGÓN SUITE (32 Bars)
   scheduleStage9Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    // Industrial Kick & Snare
-    if (bStep % 4 === 0) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 12) this.playRockSnare(time);
-    this.play16BitHiHat(time, true);
-
-    // Metallic Anvil Strike
-    if (bStep === 8 || bStep === 14) this.playBellPluck(1800, time, stepDur * 0.8);
-
-    // Continuous Sawtooth Industrial Bassline (Plays on every step!)
-    const indBass = [46.25, 46.25, 92.5, 46.25, 55.0, 46.25, 92.5, 46.25];
-    this.playRockBass(indBass[Math.floor(bStep / 2) % indBass.length], time, stepDur * 0.98);
-
-    // Cyber Synth Lead
-    const forgeLead = [740.0, 0, 740.0, 880.0, 0, 987.77, 0, 1108.73, 0, 987.77, 0, 880.0, 740.0, 0, 0, 0];
-    if (forgeLead[bStep]) this.play16BitLead(forgeLead[bStep], time, stepDur * 2.0);
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(9));
   }
 
-  // STAGE 10: LA COCINA DE ALTA MAR (Pirate Sea Shanty Jig)
+  // STAGE 10: LA COCINA DE ALTA MAR -> PIRATAS DEL CARIBE SUITE (32 Bars)
   scheduleStage10Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    // 6/8 Maritime Stomp & Clap
-    if (bStep === 0 || bStep === 6) this.play16BitKick(time);
-    if (bStep === 3 || bStep === 9) this.play16BitSnare(time);
-    this.play16BitHiHat(time, bStep % 3 === 0);
-
-    // Nautical Oom-Pah Bass on beats 1 and 4
-    if (bStep === 0 || bStep === 6) this.play16BitBass(82.41, time, stepDur * 2.8);
-
-    // Accordion Sea Shanty Lead
-    const shanty = [329.63, 392.0, 440.0, 493.88, 0, 493.88, 587.33, 493.88, 440.0, 392.0, 0, 329.63, 392.0, 440.0, 329.63, 0];
-    if (shanty[bStep]) this.playFluteTone(shanty[bStep], time, stepDur * 1.8);
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(10));
   }
 
-  // STAGE 11: LA HELADERÍA BAJO CERO (Subzero Crystalline Synthwave)
+  // STAGE 11: LA HELADERÍA BAJO CERO -> FROZEN ("LET IT GO") SUITE (32 Bars)
   scheduleStage11Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    // Ambient digital percussion
-    if (bStep === 0 || bStep === 8) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 12) this.play16BitSnare(time);
-    this.play16BitHiHat(time, bStep % 2 === 0);
-
-    // Continuous Sub Drone / Bass
-    if (bStep % 4 === 0) this.play16BitBass(61.74, time, stepDur * 3.8);
-
-    // Ice Crystal Bell Plucks
-    const ice = [987.77, 0, 1174.66, 0, 1318.51, 0, 1479.98, 0, 1318.51, 0, 1174.66, 0, 987.77, 0, 880.0, 0];
-    if (ice[bStep]) this.playBellPluck(ice[bStep], time, stepDur * 2.8);
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(11));
   }
 
-  // STAGE 12: LA PANADERÍA CRUJIENTE (Viennese Baker Waltz 3/4)
+  // STAGE 12: LA PANADERÍA CRUJIENTE -> RATATOUILLE ("LE FESTIN" 3/4) SUITE (32 Bars)
   scheduleStage12Step(step, time, stepDur) {
-    const s = step % 48; // 3/4 time
-    const bStep = s % 12;
-    // 3/4 Waltz Drums
-    if (bStep === 0) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 8) this.play16BitHiHat(time, true);
-
-    // Downbeat Bass on 1
-    if (bStep === 0) this.play16BitBass(77.78, time, stepDur * 3.8);
-
-    // Accordion pads on beats 2 & 3
-    if (bStep === 4 || bStep === 8) {
-      this.play16BitBrassStabs([311.13, 392.0, 466.16], time, stepDur * 2.6);
-    }
-
-    // Whimsical Flute Waltz
-    const waltzLead = [622.25, 0, 0, 0, 698.46, 0, 0, 0, 783.99, 0, 622.25, 0];
-    if (waltzLead[bStep]) this.playFluteTone(waltzLead[bStep], time, stepDur * 3.2);
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(12));
   }
 
-  // STAGE 13: EL WOK DEL PANDA DORADO (Kung-Fu Pentatonic Trap)
+  // STAGE 13: EL WOK DEL PANDA GOURMET -> KUNG FU PANDA SUITE (32 Bars)
   scheduleStage13Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    // Trap Drums
-    if (bStep === 0 || bStep === 7) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 12) this.play16BitSnare(time);
-    this.play16BitHiHat(time, true);
-
-    // Booming 808 Sub Glide
-    if (bStep === 0 || bStep === 7) this.play16BitBass(32.7, time, stepDur * 4.5);
-
-    // Pentatonic Flute Melody
-    const kungfu = [523.25, 0, 622.25, 0, 698.46, 0, 783.99, 0, 932.33, 783.99, 698.46, 0, 622.25, 0, 523.25, 0];
-    if (kungfu[bStep]) this.playFluteTone(kungfu[bStep], time, stepDur * 2.0);
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(13));
   }
 
-  // STAGE 14: COSMIC DINER 3000 (Cyberpunk Synthwave)
+  // STAGE 14: EL COMEDOR CÓSMICO -> TRON: LEGACY SUITE (32 Bars)
   scheduleStage14Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    // Electro 80s Drums
-    if (bStep === 0 || bStep === 8) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 12) this.play16BitSnare(time);
-    this.play16BitHiHat(time, bStep % 2 === 1);
-
-    // Galloping 16th Synthwave Bassline (Continuous on EVERY step!)
-    const synthBass = [73.42, 146.83, 73.42, 146.83];
-    this.play16BitBass(synthBass[bStep % 4], time, stepDur * 0.98);
-
-    // Dual Saw Lead
-    const synthLead = [587.33, 0, 659.25, 0, 698.46, 0, 880.0, 0, 783.99, 0, 659.25, 587.33, 659.25, 0, 0, 0];
-    if (synthLead[bStep]) this.play16BitLead(synthLead[bStep], time, stepDur * 2.2);
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(14));
   }
 
-  // STAGE 15: COSTILLAS JURÁSICAS & VOLCÁN (Prehistoric Tribal War Stomp)
+  // STAGE 15: EL MESÓN JURÁSICO -> JURASSIC PARK SUITE (32 Bars)
   scheduleStage15Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    // Heavy Primal Toms
-    if (bStep === 0 || bStep === 3 || bStep === 6 || bStep === 10) this.play16BitKick(time);
-    if (bStep === 8 || bStep === 14) this.play16BitSnare(time);
-    this.play16BitHiHat(time, bStep % 2 === 0);
-
-    // Lava Rumble Sub Bass on every 8th note
-    if (bStep % 2 === 0) this.play16BitBass(55.0, time, stepDur * 1.9);
-
-    // Primitive Bone Flute
-    const tribal = [440.0, 0, 466.16, 0, 523.25, 0, 466.16, 440.0, 392.0, 0, 440.0, 0, 493.88, 0, 0, 0];
-    if (tribal[bStep]) this.playFluteTone(tribal[bStep], time, stepDur * 2.2);
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(15));
   }
 
-  // STAGE 16: EL BANQUETE IMPERIAL (Grand Royal Fanfare Finale)
+  // STAGE 16: EL BANQUETE IMPERIAL -> THE AVENGERS SUITE (32 Bars)
   scheduleStage16Step(step, time, stepDur) {
-    const s = step % 64;
-    const bStep = s % 16;
-    const bar = Math.floor(s / 16);
-    // Grand Orchestral Snare & Timpani
-    if (bStep === 0 || bStep === 8) this.play16BitKick(time);
-    if (bStep === 4 || bStep === 12 || bStep === 14 || bStep === 15) this.play16BitSnare(time);
-    if (s === 0) this.play16BitCrash(time);
-    this.play16BitHiHat(time, bStep % 2 === 1);
-
-    // Regal Counterpoint Bass on every quarter note
-    if (bStep % 4 === 0) this.play16BitBass(130.81, time, stepDur * 3.8);
-
-    // Majestic Brass Fanfare Chords
-    const fanfares = [
-      [523.25, 659.25, 783.99, 1046.5],
-      [587.33, 698.46, 880.0, 1174.66],
-      [659.25, 783.99, 987.77, 1318.51],
-      [783.99, 987.77, 1174.66, 1567.98]
-    ];
-    if (bStep === 0 || bStep === 6) {
-      this.play16BitBrassStabs(fanfares[bar], time, stepDur * 3.5);
-    }
+    this.playCinematicSuite(step, time, stepDur, this.getMovieSuite(16));
   }
 
   // =========================================================================
   // STRUCTURED SONG ARRANGEMENT (INICIO -> VERSO -> ESTRIBILLO -> PUENTE)
-  // Wraps all 16 original stage tracks so they play as a full 32-bar song
+  // Wraps Boss Rock Stage 3; all other stages use self-contained suites
   // =========================================================================
 
   applySongArrangement(stageNum, step, time) {
-    const bar = Math.floor(step / 16); // 0..31 (512 steps)
-    const bStep = step % 16;           // 0..15
+    const s = step % 512;
+    const bar = Math.floor(s / 16); // 0..31
+    const bStep = s % 16;           // 0..15
 
     this.bgmPitchMult = 1.0;
     this.bgmSuppressKick = false;
     this.bgmSuppressSnare = false;
 
-    // Stages 1, 5, and 7 are pure acoustic piano compositions with internal Verse + Chorus structures
-    if (stageNum === 1 || stageNum === 5 || stageNum === 7) {
+    // Only Stage 3 (Boss Rock) uses the automatic arrangement wrapper
+    if (stageNum !== 3) {
       return;
     }
 
@@ -2140,21 +2419,21 @@ class SoundManager {
     // Original Tempo definition per stage
     const STAGE_TEMPOS = {
       1: 100,  // Concert Piano Ballad with Chorus (Tempo 100)
-      2: 132,  // Latin Salsa Montuno
+      2: 126,  // Indiana Jones (Raiders March Suite)
       3: 172,  // KILOBURNER BOSS HEAVY METAL / HARD ROCK
-      4: 140,  // French Bistro Swing
+      4: 118,  // James Bond 007 (Casino Royale / Skyfall Suite)
       5: 102,  // The Matrix Suite (Clubbed to Death & Spybreak Breakbeat)
-      6: 114,  // Barista Bebop Lo-Fi
+      6: 112,  // La La Land (City of Stars & Jazz Suite)
       7: 100,  // Confectionery Piano Romance with Chorus (Tempo 100)
-      8: 134,  // Medieval Castle March
-      9: 146,  // Dragon Forge Industrial Metal
-      10: 138, // Pirate Sea Shanty
-      11: 124, // Subzero Ice Synthwave
-      12: 144, // Baker Waltz 3/4
-      13: 130, // Kung-Fu Pentatonic Trap
-      14: 128, // Cyberpunk Synthwave
-      15: 120, // Jurassic Volcano Tribal
-      16: 142  // Imperial Banquet Royal Fanfare
+      8: 124,  // El Señor de los Anillos (Rohan & Gondor Suite)
+      9: 132,  // Cómo Entrenar a tu Dragón ("Test Drive" Suite)
+      10: 138, // Piratas del Caribe ("He's a Pirate" Suite)
+      11: 122, // Frozen ("Let It Go" Ice Palace Suite)
+      12: 136, // Ratatouille ("Le Festin" 3/4 Waltz Suite)
+      13: 116, // Kung Fu Panda ("Oogway Ascends" & "Hero" Suite)
+      14: 126, // TRON: Legacy ("Derezzed" & "The Son of Flynn" Suite)
+      15: 96,  // Jurassic Park ("Main Theme" Suite)
+      16: 112  // The Avengers ("Main Theme / Portals" Suite)
     };
 
     const bpm = STAGE_TEMPOS[this.currentBgmStage] || 150;
@@ -2169,7 +2448,7 @@ class SoundManager {
       while (this.nextStepTime < this.ctx.currentTime + 0.16) {
         this.scheduleStageStep(this.currentBgmStage, this.bgmStep, this.nextStepTime, stepDuration);
         this.nextStepTime += stepDuration;
-        this.bgmStep = (this.bgmStep + 1) % 512;
+        this.bgmStep = (this.bgmStep + 1) % 1536; // LCM of 512, 256, and 384
       }
     };
 
