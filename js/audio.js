@@ -878,7 +878,7 @@ class SoundManager {
       filter.frequency.exponentialRampToValueAtTime(1200, time + dur);
       filter.Q.setValueAtTime(1.4, time);
 
-      const peak = 0.17 * velocity;
+      const peak = 0.13 * velocity;
       gain.gain.setValueAtTime(0.001, time);
       gain.gain.linearRampToValueAtTime(peak, time + 0.05); // String swell attack
       gain.gain.exponentialRampToValueAtTime(peak * 0.85, time + dur * 0.7);
@@ -923,7 +923,7 @@ class SoundManager {
         filter.Q.setValueAtTime(2.2, time);
       }
 
-      const peak = acid ? 0.22 : 0.24;
+      const peak = acid ? 0.18 : 0.19;
       gain.gain.setValueAtTime(peak, time);
       gain.gain.exponentialRampToValueAtTime(0.005, time + dur * 0.95);
 
@@ -952,7 +952,7 @@ class SoundManager {
       case 'piano':   return this.playPianoNote(freq, time, dur, vel);
       case 'flute':   return this.playFluteTone(freq, time, dur);
       case 'bell':    return this.playBellPluck(freq, time, dur);
-      case 'brass':   return this.play16BitBrassStabs([freq, freq * 1.25, freq * 1.5], time, dur);
+      case 'brass':   return this.play16BitBrassStabs([freq, freq * 0.5], time, dur);
       case 'lead':
       default:        return this.play16BitLead(freq, time, dur);
     }
@@ -1014,12 +1014,12 @@ class SoundManager {
           if (bStep === 4 || bStep === 12) this.playRockSnare(time);
           this.playRockHiHat(time, bStep % 2 === 1);
         }
-        if ((bar === 11 || bar === 19) && bStep >= 12) this.playRockSnare(time);
+        if ((bar === 11 || bar === 19) && bStep >= 12) this.play16BitSnare(time);
       } else {
-        // Intro (0-3) & Bridge (28-31)
-        if (bar === 3 && (bStep === 12 || bStep === 14)) this.playRockSnare(time);
-        if (bar >= 28 && (bStep === 0 || bStep === 8)) this.play16BitKick(time);
-        if (bar >= 28) this.playRockHiHat(time, bStep % 4 === 2);
+        // Intro (0-3) & Bridge (28-31): Keep light arcade pulse so the game stays lively
+        if (bStep === 0 || bStep === 8) this.play16BitKick(time);
+        if (bar === 3 && (bStep === 12 || bStep === 14)) this.play16BitSnare(time);
+        this.play16BitHiHat(time, bStep % 2 === 1);
       }
     }
 
@@ -1027,7 +1027,7 @@ class SoundManager {
     if (currChord) {
       if (bar < 4 || bar >= 28) {
         if (bStep === 0 || (spb === 16 && bStep === 8)) {
-          this.playPianoChord(currChord, time, stepDur * 7.0, 0.68);
+          this.playPianoChord(currChord, time, stepDur * 7.0, 0.65);
         }
         if (cfg.sparkles && bStep % 2 === 0) {
           const spNote = currChord[Math.floor(bStep / 2) % currChord.length] * 2;
@@ -1035,11 +1035,11 @@ class SoundManager {
         }
       } else if (bar >= 20 && bar < 28) {
         if (bStep === 0 || (spb === 16 && bStep === 8)) {
-          this.playPianoChord(currChord, time, stepDur * 6.5, 0.85);
+          this.playPianoChord(currChord, time, stepDur * 6.5, 0.78);
         }
       } else {
         if (spb === 12) {
-          if (bStep === 4 || bStep === 8) this.playPianoChord(currChord, time, stepDur * 3.0, 0.60);
+          if (bStep === 4 || bStep === 8) this.playPianoChord(currChord, time, stepDur * 3.0, 0.58);
         } else if (bStep % 2 === 0) {
           const arpNote = currChord[Math.floor(bStep / 2) % currChord.length];
           this.playPianoNote(arpNote, time, stepDur * 2.0, 0.48);
@@ -1047,7 +1047,7 @@ class SoundManager {
       }
     }
 
-    // 3. BASSLINE
+    // 3. BASSLINE (100% Diatonic / Chord-Aligned — Zero Clashes)
     if (root && bar >= 4 && bar < 28) {
       const bs = cfg.bassStyle || 'pulse8';
       if (bs === 'synth16') {
@@ -1055,12 +1055,19 @@ class SoundManager {
         this.playMatrixBass(oct, time, stepDur * 0.92, bar >= 12 && bar < 20);
       } else if (bs === 'waltz') {
         if (bStep === 0) this.play16BitBass(root, time, stepDur * 3.8);
-      } else if (bs === 'walking' && bStep % 4 === 0) {
-        const walkOffsets = [1, 1.2, 1.334, 1.5];
-        this.play16BitBass(root * walkOffsets[Math.floor(bStep / 4)], time, stepDur * 3.6);
-      } else if (bs === 'chromatic' && bStep % 2 === 0) {
-        const chrom = [1, 1, 1.059, 1.122, 1.059, 1, 1.5, 1.334];
-        this.playMatrixBass(root * chrom[Math.floor(bStep / 2)], time, stepDur * 1.8, bar >= 12 && bar < 20);
+      } else if (bs === 'walking' && bStep % 4 === 0 && currChord) {
+        // Walk along the actual chord tones so Major/Minor 3rds never clash
+        const chordBass = [
+          root,
+          currChord[1] * 0.5,
+          currChord[2] * 0.5,
+          currChord[1] * 0.5
+        ];
+        this.play16BitBass(chordBass[Math.floor(bStep / 4)], time, stepDur * 3.6);
+      } else if (bs === 'chromatic' && bStep % 2 === 0 && currChord) {
+        // Clean spy groove using root, 5th, and chord tones (no harsh b2 clashes)
+        const spyPattern = [root, root, currChord[1] * 0.5, currChord[2] * 0.5, root, root, root * 1.5, root * 2];
+        this.playMatrixBass(spyPattern[Math.floor(bStep / 2)], time, stepDur * 1.8, bar >= 12 && bar < 20);
       } else if (bs === 'gallop' && bStep % 2 === 0) {
         this.playMatrixBass(bStep === 6 ? root * 1.5 : root, time, stepDur * 1.7, false);
       } else if (bStep % 2 === 0) {
@@ -1069,10 +1076,10 @@ class SoundManager {
       }
     }
 
-    // 4. OPTIONAL BRASS STABS (Section B & Bridge)
+    // 4. OPTIONAL BRASS STABS (In-key chord voicings — octave up, never shifted a 5th)
     if (cfg.stabs && currChord && ((bar >= 12 && bar < 20 && (bStep === 2 || bStep === 6 || bStep === 9 || bStep === 13)) ||
         (bar >= 28 && bar < 31 && (bStep === 0 || bStep === 8)))) {
-      this.play16BitBrassStabs(currChord.slice(0, 3).map(f => f * 1.5), time, stepDur * 2.4);
+      this.play16BitBrassStabs(currChord.slice(0, 3).map(f => f * 2), time, stepDur * 2.2);
     }
 
     // 5. MELODY ACROSS ALL 5 PHASES
@@ -2065,7 +2072,7 @@ class SoundManager {
           [293.66, 349.23, 440.00], // Dm stab (bar 12)
           [349.23, 440.00, 523.25], // F stab (bar 13)
           [392.00, 466.16, 587.33], // Gm stab (bar 14)
-          [415.30, 493.88, 587.33], // G#dim tension stab (bar 15)
+          [392.00, 466.16, 587.33], // Gm stab (bar 15)
           [293.66, 349.23, 440.00], // Dm stab (bar 16)
           [349.23, 440.00, 523.25], // F stab (bar 17)
           [466.16, 587.33, 698.46], // Bb stab (bar 18)
@@ -2074,11 +2081,11 @@ class SoundManager {
         this.play16BitBrassStabs(brassStabs[bar - 12], time, stepDur * 2.5);
       }
     } else if (bar >= 28 && bar < 31) {
-      // Don Davis Signature Polytonal Horn Swells (Minor 2nd clashes)
+      // Consonance Horn Swells
       if (bStep === 0 || bStep === 8) {
         const polytonalHorns = [
           [293.66, 349.23, 440.00], // Dm (bar 28)
-          [311.13, 369.99, 466.16], // Eb minor clash (bar 29 - Matrix signature!)
+          [233.08, 293.66, 349.23], // Bb (bar 29)
           [277.18, 329.63, 440.00]  // A7 tension (bar 30)
         ];
         this.play16BitBrassStabs(polytonalHorns[bar - 28], time, stepDur * 6.5);
@@ -2432,7 +2439,7 @@ class SoundManager {
       12: 136, // Ratatouille ("Le Festin" 3/4 Waltz Suite)
       13: 116, // Kung Fu Panda ("Oogway Ascends" & "Hero" Suite)
       14: 126, // TRON: Legacy ("Derezzed" & "The Son of Flynn" Suite)
-      15: 96,  // Jurassic Park ("Main Theme" Suite)
+      15: 112, // Jurassic Park ("Main Theme" Suite)
       16: 112  // The Avengers ("Main Theme / Portals" Suite)
     };
 

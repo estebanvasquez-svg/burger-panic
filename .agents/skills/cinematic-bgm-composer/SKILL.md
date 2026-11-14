@@ -44,4 +44,8 @@ Evitar ondas cuadradas crudas en bucle. Combinar los instrumentos de `SoundManag
 - **`playMatrixStrings`:** 3 osciladores (`sawtooth` ligeramente desafinados + `triangle`) con ataque suave (`0.05s`) y barrido de filtro para cuerdas cinematográficas densas.
 - **`playMatrixBass`:** Bajo dual `sawtooth` + `square` con modo `acid = true` (filtro resonante Q = 5.5) para acción electrónica o modo cálido para soporte orquestal.
 - **`play16BitBrassStabs` / `playFluteTone` / `playBellPluck`:** Metales en bloque, flautas/maderas expresivas y campanas cristalinas.
-- **Batería dinámica:** Alternar `playRockKick`, `playRockSnare` (con *ghost notes* y redobles en compases de transición como el 11 o 19) y `playRockHiHat` / `play16BitCrash`.
+- **Reglas de afinación estricta (cero choques tonales):**
+  - Nunca forzar tríadas mayores (`[f, f*1.25, f*1.5]`) sobre notas individuales de melodía; usar octava/unísono (`[f, f*0.5]`).
+  - Nunca transponer acordes de *stabs* a la quinta (`* 1.5`) sobre la armonía base; usar el acorde real en octava superior (`* 2`).
+  - Mantener las líneas de bajo (*walking* y *spy*) estrictamente dentro de las notas del acorde del compás (`currChord`), evitando terceras menores o segundas menores fijas sobre acordes mayores.
+- **Pulso Arcade desde el Compás 0:** Mantener una percusión ligera y rítmica incluso en la Intro (compases 0–3) para conservar la energía jugable del arcade.
