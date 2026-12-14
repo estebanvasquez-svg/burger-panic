@@ -68,7 +68,8 @@ class BurgerPanicGame {
       { level: 13, x: 115, y: 220, name: 'EL WOK DEL PANDA GOURMET' },
       { level: 14, x: 170, y: 165, name: 'EL COMEDOR CÓSMICO' },
       { level: 15, x: 135, y: 110, name: 'EL MESÓN JURÁSICO DE CARNES' },
-      { level: 16, x: 95,  y: 55,  name: 'EL BANQUETE IMPERIAL DEL CHEF' }
+      { level: 16, x: 95,  y: 55,  name: 'EL BANQUETE IMPERIAL DEL CHEF' },
+      { level: 17, x: 175, y: 54,  name: 'EL HANGAR INDUSTRIAL' }
     ];
 
     this.controls = new window.ControlsManager();
@@ -264,10 +265,11 @@ class BurgerPanicGame {
     this.previousState = this.state;
     this.state = 'MAP';
     this.stateTimer = 0;
+    const totalStages = (this.levelMap && this.levelMap.levels) ? this.levelMap.levels.length : 17;
     const unlocked = this.getUnlockedLevel();
     if (stageToFocus) {
-      this.mapSelectedStage = Math.max(1, Math.min(stageToFocus, Math.min(unlocked, 16)));
-    } else if (!this.mapSelectedStage || this.mapSelectedStage < 1 || this.mapSelectedStage > 16) {
+      this.mapSelectedStage = Math.max(1, Math.min(stageToFocus, Math.min(unlocked, totalStages)));
+    } else if (!this.mapSelectedStage || this.mapSelectedStage < 1 || this.mapSelectedStage > totalStages) {
       this.mapSelectedStage = this.getLastPlayedStage();
     }
     this.saveCurrentStage(this.mapSelectedStage);
@@ -820,7 +822,8 @@ class BurgerPanicGame {
 
         if (navUp && !this.mapNavLock) {
           const unlocked = this.getUnlockedLevel();
-          if (this.mapSelectedStage < Math.min(unlocked, 16)) {
+          const totalStages = (this.levelMap && this.levelMap.levels) ? this.levelMap.levels.length : 17;
+          if (this.mapSelectedStage < Math.min(unlocked, totalStages)) {
             this.mapSelectedStage++;
             this.saveCurrentStage(this.mapSelectedStage);
             this.centerMapOnStage(this.mapSelectedStage);
@@ -1981,6 +1984,7 @@ class BurgerPanicGame {
   }
 
   drawPlatforms() {
+    if (this.levelData && this.levelData.hideProceduralGeometry) return;
     const stageNum = (this.levelData && this.levelData.stageNumber) ? this.levelData.stageNumber : (this.stageIndex + 1);
     const theme = window.stageThemesManager ? window.stageThemesManager.getTheme(stageNum) : null;
     const platSpr = window.spriteManager.get('platform');
@@ -2169,6 +2173,7 @@ class BurgerPanicGame {
   }
 
   drawLadders() {
+    if (this.levelData && this.levelData.hideProceduralGeometry) return;
     const stageNum = (this.levelData && this.levelData.stageNumber) ? this.levelData.stageNumber : (this.stageIndex + 1);
     const theme = window.stageThemesManager ? window.stageThemesManager.getTheme(stageNum) : null;
     const ladderSpr = window.spriteManager.get('ladder');

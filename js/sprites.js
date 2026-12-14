@@ -24,6 +24,7 @@ class SpriteManager {
     this.loadBackground('bg_stage_13', 'assets/bg_stage13_ufo.png');
     this.loadBackground('bg_stage_14', 'assets/bg_stage14_dino.png');
     this.loadBackground('bg_stage_15', 'assets/bg_stage15_crown.png');
+    this.loadBackground('bg_stage_17', 'assets/bg_stage17_hangar.jpg');
   }
 
   loadBackground(key, src) {

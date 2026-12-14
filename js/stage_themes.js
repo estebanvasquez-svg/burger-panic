@@ -447,6 +447,35 @@ class StageThemesManager {
           }
         };
 
+      case 17:
+        return {
+          id: 17,
+          name: 'EL HANGAR INDUSTRIAL',
+          wallColor: '#0e1418',
+          wallTileColor: 'rgba(148, 163, 184, 0.04)',
+          platform: {
+            topColor: '#64748b',
+            highlightColor: '#cbd5e1',
+            bodyColor: '#334155',
+            trimColor: '#1e293b',
+            subColor: '#94a3b8',
+            style: 'stainless_steel'
+          },
+          ladder: {
+            railColor: '#94a3b8',
+            rungColor: '#64748b',
+            highlightColor: '#e2e8f0',
+            shadowColor: '#1e293b',
+            style: 'steel_industrial'
+          },
+          plate: {
+            rimColor: '#94a3b8',
+            bodyColor: '#f1f5f9',
+            shadowColor: '#475569',
+            style: 'steel_platter'
+          }
+        };
+
       case 16:
       default:
         return {
@@ -485,6 +514,13 @@ class StageThemesManager {
   // =========================================================================
 
   drawStageBackdrop(ctx, stageNum, theme, fullWidth, camX, time) {
+    if (stageNum === 17) {
+      const bg17 = window.spriteManager && window.spriteManager.sprites ? window.spriteManager.sprites.bg_stage_17 : null;
+      if (bg17 && bg17.complete && bg17.naturalWidth > 0) {
+        ctx.drawImage(bg17, 0, 0, fullWidth || 569, 320);
+        return;
+      }
+    }
     const w = fullWidth || 240;
     const viewL = Math.max(0, (camX || 0) - 40);
     const viewR = Math.min(w, (camX || 0) + 280);
@@ -694,6 +730,7 @@ class StageThemesManager {
   // =========================================================================
 
   drawAnimatedMapProps(ctx, stageNum, theme, fullWidth, camX, time) {
+    if (stageNum === 17) return;
     const w = fullWidth || 240;
     const viewL = Math.max(0, (camX || 0) - 40);
     const viewR = Math.min(w, (camX || 0) + 280);
@@ -1442,6 +1479,19 @@ drawLadder(ctx, l, theme) {
           tomato: 'royal_caviar',
           patty: 'royal_wagyu',
           bun_bottom: 'royal_bottom'
+        }
+      },
+      17: {
+        id: 'classic_burger',
+        name: 'Burger Industrial',
+        crumbColor: '#f59e0b',
+        sprites: {
+          bun_top: 'bun_top',
+          lettuce: 'lettuce',
+          cheese: 'cheese',
+          tomato: 'tomato',
+          patty: 'patty',
+          bun_bottom: 'bun_bottom'
         }
       }
     };

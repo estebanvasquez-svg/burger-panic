@@ -276,7 +276,7 @@ class MobileScreensManager {
     const stats = [
       ['RÉCORD MÁXIMO', `${game.highScore} PTS`, '#facc15'],
       ['ESTRELLAS TOTALES', `${stars} / 48 ★`, '#38bdf8'],
-      ['NIVELES ABIERTOS', `${unlocked} / 16`, '#00ff88'],
+      ['NIVELES ABIERTOS', `${unlocked} / ${(game && game.levelMap && game.levelMap.levels) ? game.levelMap.levels.length : 17}`, '#00ff88'],
       ['MEJORES MEJORAS', `${Object.values(this.getShopState()).reduce((a, b) => a + b, 0)} / 6`, '#f472b6']
     ];
 

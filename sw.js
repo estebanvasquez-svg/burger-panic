@@ -1,4 +1,4 @@
-const CACHE_NAME = 'burgerpanic-mobile-v146';
+const CACHE_NAME = 'burgerpanic-mobile-v147';
 const ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const ASSETS = [
   './assets/bg_stage13_ufo.png',
   './assets/bg_stage14_dino.png',
   './assets/bg_stage15_crown.png',
+  './assets/bg_stage17_hangar.jpg',
   './js/chef_atlas.js',
   './js/enemies_atlas.js',
   './js/items_atlas.js',

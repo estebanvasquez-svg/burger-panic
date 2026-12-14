@@ -2395,6 +2395,7 @@ class SoundManager {
       case 14: return this.scheduleStage14Step(step, time, stepDur);
       case 15: return this.scheduleStage15Step(step, time, stepDur);
       case 16: return this.scheduleStage16Step(step, time, stepDur);
+      case 17: return this.scheduleStage14Step(step, time, stepDur);
       default: return this.scheduleStage1Step(step, time, stepDur);
     }
   }
@@ -2440,7 +2441,8 @@ class SoundManager {
       13: 116, // Kung Fu Panda ("Oogway Ascends" & "Hero" Suite)
       14: 126, // TRON: Legacy ("Derezzed" & "The Son of Flynn" Suite)
       15: 112, // Jurassic Park ("Main Theme" Suite)
-      16: 112  // The Avengers ("Main Theme / Portals" Suite)
+      16: 112, // The Avengers ("Main Theme / Portals" Suite)
+      17: 126  // Hangar Industrial (TRON Synth Suite)
     };
 
     const bpm = STAGE_TEMPOS[this.currentBgmStage] || 150;

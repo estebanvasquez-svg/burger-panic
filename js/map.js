@@ -1449,6 +1449,64 @@ class LevelMap {
           { type: 'egg', x: 254, y: 48 }
         ],
         enemySpeed: 1.25
+      },
+
+      // ==========================================
+      // STAGE 17: EL HANGAR INDUSTRIAL (CUSTOM BACKDROP)
+      // ==========================================
+      {
+        stageNumber: 17,
+        name: 'EL HANGAR INDUSTRIAL',
+        width: 569,
+        hideProceduralGeometry: true,
+        bonusSpots: [
+          { x: 276, y: 141 },
+          { x: 170, y: 205 },
+          { x: 380, y: 205 }
+        ],
+        floors: [
+          { y: 78,  x1: 44, x2: 525 },
+          { y: 141, x1: 44, x2: 525 },
+          { y: 205, x1: 44, x2: 525 },
+          { y: 274, x1: 40, x2: 529 }
+        ],
+        ladders: [
+          { x: 83,  y1: 78,  y2: 274 },
+          { x: 150, y1: 141, y2: 205 },
+          { x: 194, y1: 78,  y2: 141 },
+          { x: 276, y1: 78,  y2: 141 },
+          { x: 276, y1: 205, y2: 274 },
+          { x: 414, y1: 141, y2: 205 },
+          { x: 470, y1: 78,  y2: 274 }
+        ],
+        burgers: [
+          { col: 0, x: 112, y: 78,  type: 'bun_top' },
+          { col: 0, x: 112, y: 141, type: 'patty' },
+          { col: 0, x: 112, y: 205, type: 'bun_bottom' },
+          { col: 1, x: 230, y: 78,  type: 'bun_top' },
+          { col: 1, x: 230, y: 141, type: 'cheese' },
+          { col: 1, x: 230, y: 205, type: 'bun_bottom' },
+          { col: 2, x: 340, y: 78,  type: 'bun_top' },
+          { col: 2, x: 340, y: 141, type: 'tomato' },
+          { col: 2, x: 340, y: 205, type: 'bun_bottom' },
+          { col: 3, x: 434, y: 78,  type: 'bun_top' },
+          { col: 3, x: 434, y: 141, type: 'lettuce' },
+          { col: 3, x: 434, y: 205, type: 'bun_bottom' }
+        ],
+        plates: [
+          { x: 110, y: 274 },
+          { x: 228, y: 274 },
+          { x: 338, y: 274 },
+          { x: 432, y: 274 }
+        ],
+        playerStart: { x: 276, y: 274 },
+        enemies: [
+          { type: 'hotdog', x: 112, y: 78 },
+          { type: 'pickle', x: 230, y: 78 },
+          { type: 'egg',    x: 340, y: 78 },
+          { type: 'hotdog', x: 434, y: 78 }
+        ],
+        enemySpeed: 1.1
       }
     ];
   }
